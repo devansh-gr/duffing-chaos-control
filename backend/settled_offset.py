@@ -1,6 +1,6 @@
 """Where each controller settles without noise: distance to the target orbit over one period, on the 1,000 test states.
 
-    .venv/bin/python settled_offset.py          # quoted in Section 6.1 of paper/chronos_note.pdf
+    .venv/bin/python settled_offset.py          # quoted in Section V-B of paper/chronos_note.pdf
 """
 import json
 

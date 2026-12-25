@@ -1,17 +1,19 @@
 """Builds every figure data file, results table and quoted number in chronos_note.tex from
-backend/exported_artifacts/*.json. Figure 1 also calls the engine to recompute the attractor section
-and the Riccati ellipsoid from the exported parameters and orbit samples.
+backend/exported_artifacts/*.json. The phase-plane figure also calls the engine to recompute the attractor
+section and the Riccati ellipsoid from the exported parameters and orbit samples.
 
     cd paper && ../backend/.venv/bin/python make_figs.py && tectonic chronos_note.tex
-    ../backend/.venv/bin/python make_figs.py --png      # also Figures 1 and 2 as 300 DPI images in launch/
+    ../backend/.venv/bin/python make_figs.py --png      # also the phase-plane and capture figures as 300 DPI images in launch/
 
 It also writes the numbers shown on the web page to frontend/src/results.json.
 """
 import json
 import math
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +28,7 @@ ART, GEN = BACK / "exported_artifacts", HERE / "gen"
 GEN.mkdir(exist_ok=True)
 phys = json.loads((ART / "physics_default.json").read_text())
 bench = json.loads((ART / "benchmark_summary.json").read_text())
+extra = json.loads((ART / "paper_analysis.json").read_text())
 CTRL = [("NONE", "No control"), ("PYRAGAS", "Pyragas"), ("LQR", "Periodic LQR"), ("SAC_CLEAN", "SAC (clean)"),
         ("SAC_ROBUST", "SAC (robust)"), ("HYBRID", "Hybrid")]
 SHORT = {"PYRAGAS": "Pyr", "LQR": "Lqr", "SAC_CLEAN": "Sac", "SAC_ROBUST": "Rob", "HYBRID": "Hyb"}
@@ -82,6 +85,100 @@ tie = [round(1000 * sum(H["validation"][f"R=0.1,r={r}"]["captures"])) for r in (
 assert tie[0] == tie[1]  # exact tie, broken by grid order in tune_hybrid
 M["tieCount"] = str(tie[0])
 M["hybR"], M["hybr"], M["hybrx"] = str(H["R"]), str(H["r"]), str(H["r_exit"])
+
+# further measurements (backend/paper_analysis.py)
+XC = {"NONE": "Non", "LQR10": "LqrB", "LQR01": "LqrS", "SAC_CLEAN": "Sac", "SAC_ROBUST": "Rob", "HYBRID": "Hyb"}
+XL = {"NONE": "No control", "LQR10": "LQR, $R=10$", "LQR01": "LQR, $R=0.1$", "SAC_CLEAN": "SAC (clean)", "SAC_ROBUST": "SAC (robust)", "HYBRID": "Hybrid"}
+per_period = 0.03 ** 2 * phys["T"]  # effort of one saturated period
+for s, sn in SIG.items():
+    k = str(s)
+    for c, cn in XC.items():
+        t, d, e = extra["target"][k][c], extra["hold"][k][c], extra["effort"][k][c]
+        M[f"entry{cn}{sn}"], M[f"reach{cn}{sn}"], M[f"hold{cn}{sn}"] = f"{t['median']:.1f}", pct(t["by25"]), pct(d["rate"])
+        M[f"in{cn}{sn}"], M[f"off{cn}{sn}"] = pct(d["in_strip"]["rate"]), pct(d["off_strip"]["rate"])
+        if e["tail"]:
+            M[f"tail{cn}{sn}"] = f"{e['tail']:.4f}" if e["tail"] >= 1e-3 else sci(e["tail"])
+    e = extra["effort"][k]["HYBRID"]
+    M[f"active{sn}"], M[f"handoffs{sn}"], M[f"outside{sn}"] = f"{100 * e['t_in']:.0f}", f"{e['handoffs_mean']:.2f}", f"{100 * e['outside'] / (e['outside'] + e['inside']):.0f}"
+M["tailMax"], M["tailShare"] = f"{per_period:.4f}", f"{100 * extra['effort']['0.0']['SAC_CLEAN']['tail'] / per_period:.0f}"
+q = extra["paired"]["0.0"]["SAC_CLEAN"]
+M["onlyHyb"], M["onlySac"], M["pairP"], M["pairLo"], M["pairHi"] = str(q["only_first"]), str(q["only_second"]), f"{q['p']:.3f}", f"{100 * q['ci95'][0]:.1f}", f"{100 * q['ci95'][1]:.1f}"
+others = [v["p"] for r in extra["paired"].values() for v in r.values() if v is not q]
+assert len(others) == 11 and max(others) < 1e-6 and 12 * q["p"] > 0.05  # stated in the text
+Z = extra["strip"]
+M["stripReach"], M["stripHalf"], M["stripShare"] = f"{Z['reach']:.3f}", f"{Z['half_width']:.3f}", f"{100 * Z['fraction']:.0f}"
+M["stripRatio"], M["wOne"], M["wTwo"] = f"{Z['half_width'] / Z['reach']:.1f}", f"{abs(Z['w'][0]):.3f}", f"{abs(Z['w'][1]):.3f}"
+assert (bench["hybrid"]["0.15"]["R"], bench["hybrid"]["0.15"]["r"]) == (0.1, 0.1)  # stated in the text
+M["stripReachBig"], M["stripHalfBig"] = f"{5 * Z['reach']:.3f}", f"{Z['half_width'] * 0.1 / bench['hybrid']['0.03']['r']:.3f}"
+for R, name in (("0.1", "multS"), ("10.0", "multB")):
+    M[name] = sci(extra["lqr_multipliers"][R][0]) if R == "0.1" else f"{extra['lqr_multipliers'][R][0]:.3f}"
+for c, cn in (("LQR10", "Lqr"), ("SAC_CLEAN", "Sac"), ("HYBRID", "Hyb")):
+    M[f"grid{cn}"] = pct(extra["basin"][c]["rate"])
+assert [extra["example"]["runs"][c]["captured"] for c in ("LQR10", "SAC_CLEAN", "HYBRID")] == [False, False, True]
+M["exCount"] = str(extra["example"]["count"])
+M["exX"], M["exV"] = (f"{v:.3f}" for v in extra["example"]["x0"])
+sw = {c: [100 * r["rate"] for r in v] for c, v in extra["sweep"]["capture"].items()}
+sigs = extra["sweep"]["sigma"]
+M["sweepSacHalf"], M["sweepHybHalf"] = f"{sw['SAC_CLEAN'][sigs.index(0.005)]:.1f}", f"{sw['HYBRID'][sigs.index(0.005)]:.1f}"
+M["sweepHybLate"] = f"{sw['HYBRID'][sigs.index(0.015)]:.1f}"
+best_lqr = [max(sw[c][i] for c in ("LQR01", "LQR1", "LQR10")) for i in range(len(sigs))]
+M["sweepLqrLate"] = f"{best_lqr[sigs.index(0.015)]:.1f}"
+assert all(h >= b for h, b in zip(sw["HYBRID"], best_lqr))  # "at every intensity tested"
+write("sweep.dat", "s Hyb HybLo HybHi Sac Rob Lqr\n" + "\n".join(
+    f"{s:g} {sw['HYBRID'][i]:.1f} {100 * extra['sweep']['capture']['HYBRID'][i]['ci95'][0]:.2f} {100 * extra['sweep']['capture']['HYBRID'][i]['ci95'][1]:.2f} "
+    f"{sw['SAC_CLEAN'][i]:.1f} {sw['SAC_ROBUST'][i]:.1f} {best_lqr[i]:.1f}" for i, s in enumerate(sigs)))
+write("entry.dat", "T " + " ".join(XC.values()) + "\n" + "\n".join(
+    f"{j / 2:g} " + " ".join(f"{100 * extra['target']['0.0'][c]['cdf'][j]:.1f}" for c in XC) for j in range(51)))
+for c, cn in (("LQR10", "Lqr"), ("SAC_CLEAN", "Sac"), ("HYBRID", "Hyb")):
+    write(f"example_{cn}.dat", "T e u\n" + "\n".join(f"{t:.5f} {e:.5g} {u:.5f}" for t, e, u, _ in extra["example"]["runs"][c]["trace"]))
+logs = {t: json.loads((ART / f"sac_policy_p1_umax0.03_{t}.json").read_text())["training"]["log"] for t in ("clean", "robust")}
+write("training.dat", "ep clean robust noisy\n" + "\n".join(
+    f"{a['episode']} {100 * a['capture']:.1f} {100 * b['capture']:.1f} {100 * b['capture_sigma_0.01']:.1f}" for a, b in zip(logs["clean"], logs["robust"])))
+M["ckBest"] = str(max(logs["clean"], key=lambda r: (r["capture"], -(r["median_settle_T"] or 99)))["episode"])
+late = [100 * r["capture"] for r in logs["clean"] if r["episode"] > 100]
+M["ckLo"], M["ckHi"], M["ckLast"] = f"{min(late):.1f}", f"{max(late):.1f}", f"{late[-1]:.1f}"
+
+write("table_orbits.tex", "\n".join(
+    rf"{o['id']} & {o['period']} & ${o['s'][0]:.4f}$ & ${o['s'][1]:.4f}$ & ${o['mu'][0]:.3f}$ & ${o['mu'][1]:.4f}$ & {'yes' if o['pyragas_admissible'] else 'no'} \\" for o in phys["orbits"]))
+PL = {"PYRAGAS": "Pyragas", "LQR": "Periodic LQR", "SAC_CLEAN": "SAC (clean)", "SAC_ROBUST": "SAC (robust)"}
+write("table_paired.tex", "\n".join(PL[c] + "".join(
+    f" & {100 * v['diff']:.1f} [{100 * v['ci95'][0]:.1f}, {100 * v['ci95'][1]:.1f}]" for v in (extra["paired"][str(s)][c] for s in SIG)) + r" \\" for c in PL))
+write("table_split.tex", "\n".join(
+    f"{XL[c]} & {extra['target']['0.0'][c]['median']:.1f} & {pct(extra['target']['0.0'][c]['by25'])} & " +
+    " & ".join(pct(extra["hold"][str(s)][c]["rate"]) for s in SIG) + r" \\" for c in XC))
+
+
+def png(path, a):
+    """8-bit RGB image from an array indexed [row from the top, column, channel]."""
+    a = np.asarray(a, np.uint8)
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    raw = b"".join(b"\0" + r.tobytes() for r in a)
+    (GEN / path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", a.shape[1], a.shape[0], 8, 2, 0, 0, 0))
+                             + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+# settling-time maps; the colour stops are repeated in the colour bar of the figure
+STOPS = np.array([[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]], float)
+G = extra["basin"]
+for c, cn in (("LQR10", "Lqr"), ("SAC_CLEAN", "Sac"), ("HYBRID", "Hyb")):
+    v = np.array([np.nan if t is None else t for t in G[c]["settle"]]).reshape(G["nv"], G["nx"])[::-1]
+    f = np.nan_to_num(v) / 20 * (len(STOPS) - 1)
+    i = np.minimum(f.astype(int), len(STOPS) - 2)
+    im = STOPS[i] + (STOPS[i + 1] - STOPS[i]) * (f - i)[..., None]
+    im[np.isnan(v)] = 226
+    png(f"basin_{cn}.png", im.repeat(5, 0).repeat(5, 1))
+
+# bifurcation diagram: stroboscopic x against forcing amplitude
+F = phys["bifurcation"]
+xs, H_ = np.array(F["x"]), 420
+im = np.full((H_, len(F["gamma"]), 3), 255.0)
+row = ((1.7 - xs) / 3.4 * H_).astype(int)
+for j in range(len(F["gamma"])):
+    ok = (row[j] >= 0) & (row[j] < H_)
+    im[row[j][ok], j] = 40
+png("bifurcation.png", im.repeat(3, 0).repeat(3, 1))
+write("lyapunov.dat", "g l\n" + "\n".join(f"{g:.5f} {l:.5f}" for g, l in zip(F["gamma"], F["lambda"])))
+
 
 # results tables
 def table(umax, name):
@@ -144,11 +241,18 @@ for k in range(n):
             write(f"ell_{tag}_{k}.dat", "x v ex ev\n" + "\n".join(
                 f"{C['samples'][k][0] + a:.5f} {C['samples'][k][1] + b:.5f} {a:.5f} {b:.5f}" for a, b in e.T))
 axes = np.array(axes)
+w = np.array(Z["w"])  # the two lines |w'e| = reach, clipped to the plotted square
+corners = [sign * Z["reach"] * w + side * np.array([-w[1], w[0]]) for sign, side in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
+write("strip.dat", "ex ev\n" + "\n".join(f"{q[0]:.4f} {q[1]:.4f}" for q in corners))
+for tag, sign in (("a", 1), ("b", -1)):
+    foot, along = sign * Z["reach"] * w, np.array([-w[1], w[0]])
+    write(f"strip_{tag}.dat", "ex ev\n" + "\n".join(f"{q[0]:.4f} {q[1]:.4f}" for q in (foot - along, foot + along)))
 M["axMinLo"], M["axMinHi"] = f"{axes[:, 0].min():.2f}", f"{axes[:, 0].max():.2f}"
 M["axMaxLo"], M["axMaxHi"] = f"{axes[:, 1].min():.2f}", f"{axes[:, 1].max():.2f}"
 
 write("numbers.tex", "\n".join(rf"\newcommand{{\{k}}}{{\ensuremath{{{v}}}}}" for k, v in M.items())
-      + "\n" + rf"\newcommand{{\orbXraw}}{{{C['s'][0]:.6f}}}\newcommand{{\orbVraw}}{{{C['s'][1]:.6f}}}")
+      + "\n" + rf"\newcommand{{\orbXraw}}{{{C['s'][0]:.6f}}}\newcommand{{\orbVraw}}{{{C['s'][1]:.6f}}}"
+      + rf"\newcommand{{\bifLoraw}}{{{F['gamma'][0]:g}}}\newcommand{{\bifHiraw}}{{{F['gamma'][-1]:g}}}")
 print(f"wrote {len(list(GEN.iterdir()))} files to {GEN}")
 
 # the web page: Table 2 and the 40 T curves
@@ -162,14 +266,15 @@ page = {"table": [{"sigma": s, "rows": [
                                for c in ("HYBRID", "SAC_CLEAN", "SAC_ROBUST", "LQR")}} for s in SIG]}
 (HERE.parent / "frontend/src/results.json").write_text(json.dumps(page))
 
-# Figures 1 and 2 on their own, cut from the note so they cannot drift from it
+# the phase-plane and capture figures on their own, cut from the note so they cannot drift from it
 if "--png" in sys.argv:
     tex = (HERE / "chronos_note.tex").read_text()
     colours = "\n".join(q for q in tex.splitlines() if q.startswith(r"\definecolor"))
+    style = tex[tex.index(r"\pgfplotsset{colormap"):tex.index(r"\input{gen/numbers.tex}")]
     head = (r"\documentclass[varwidth=21cm,border=16pt]{standalone}\usepackage[T1]{fontenc}\usepackage{lmodern,amsmath,pgfplots,xcolor}"
-            r"\pgfplotsset{compat=1.17}\usepgfplotslibrary{groupplots}" + colours + r"\input{gen/numbers.tex}\begin{document}\centering ")
+            r"\pgfplotsset{compat=1.17}\usepgfplotslibrary{groupplots}" + colours + style + r"\input{gen/numbers.tex}\begin{document}\centering ")
     for label, name in (("fig:plane", "fig1_phase"), ("fig:curves", "fig2_curves")):
-        body = tex[:tex.index(rf"\label{{{label}}}")].rsplit(r"\begin{figure}[t]", 1)[1].split(r"\caption{")[0].replace(r"\centering", "", 1)
+        body = tex[:tex.index(rf"\label{{{label}}}")].rsplit(r"\begin{figure*}[t]", 1)[1].split(r"\caption{")[0].replace(r"\centering", "", 1)
         if name == "fig2_curves":
             body = body.replace("height=4.9cm", "height=7.6cm")  # taller than in the note, to fill a feed image
         src = HERE / f"_{name}.tex"

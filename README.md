@@ -52,7 +52,7 @@ Capture means ‖x − x*(φ)‖ < 0.05 held for the whole final 5 T. Pyragas ga
 
 - On its own, SAC is good at the global problem: it carries states across the attractor into the target's neighbourhood. Once it gets there it is brittle, and a little noise wrecks it (87.5% falls to 2.6% at σ = 0.01).
 - Periodic LQR is the reverse. It only works where the linearisation holds, but inside that region the Riccati gains reject noise.
-- HYBRID hands off at the boundary. At u_max = 0.03 it captures 34.8, 27.0 and 10.9 points more than LQR at σ = 0, 0.01 and 0.02. Without noise it is level with SAC (89.7% against 87.5%, and the 95% intervals overlap). The gain over SAC is under noise: 80.2% against 2.6% at σ = 0.01.
+- HYBRID hands off at the boundary. At u_max = 0.03 it captures 34.8, 27.0 and 10.9 points more than LQR at σ = 0, 0.01 and 0.02. Without noise it is level with SAC (89.7% against 87.5%, the 95% intervals overlap, and a paired test on the same states gives p = 0.033 before correcting for 12 comparisons). The gain over SAC is under noise: 80.2% against 2.6% at σ = 0.01.
 - Control effort (∫u² dt over 25 T), HYBRID / SAC clean / LQR: 0.023 / 0.066 / 0.077 at σ = 0 and 0.041 / 0.067 / 0.078 at σ = 0.01. At σ = 0.02 the saving over SAC is gone: 0.064 / 0.062 / 0.104.
 - Retraining SAC with noise (SAC robust) helps under noise and costs clean capture (71.1% against 87.5%). At σ = 0.01 it is about level with LQR (50.5% against 53.2%, overlapping intervals) and well short of HYBRID, which uses the original network.
 - Each network is a single training run, so the table says nothing about variation between training seeds.
@@ -82,9 +82,17 @@ As a check on the offset, we gave the hybrid's LQR law the AI's offset path to h
 
 This is one trained network. Another one could settle closer or farther away.
 
+## LQR also drops states it has just been handed
+
+Those tests used strips that had already settled. A state that has only just reached the hand-off region is harder to keep. We started 1,000 states inside that region with no noise. LQR with the hybrid's own gains kept 57.0% of them, and the hybrid kept 90.6%.
+
+The push is too small. Worked out on the linear model, a push of 0.03 can bring back only 36% of the region. LQR kept 93.9% of the states inside that part and 35.9% of the rest. When the hybrid loses one, the network takes over and brings it back for another try. A hand-off rule built on that limit might do better. We have not tried it.
+
+`backend/paper_analysis.py` runs these tests, the paired statistics and the noise sweep, and writes `paper_analysis.json`.
+
 ## The pages
 
-`/` is the technical note in short form: abstract, Figure 2, Table 2, and what the results do and do not prove. Its numbers come from `frontend/src/results.json`, which `paper/make_figs.py` writes.
+`/` is the technical note in short form: abstract, Figure 8, Table IV, and what the results do and do not prove. Its numbers come from `frontend/src/results.json`, which `paper/make_figs.py` writes.
 
 `/lab/` is the workbench. It has the flow, a once-per-beat strobe, maps of which starts get on target, side-by-side comparison, delayed feedback, all seven orbits and every parameter. It uses the Python engine for non-default parameters and falls back to the static preset without it. In the flow and strobe views it counts a strip as on target after 1 beat instead of 5.
 
