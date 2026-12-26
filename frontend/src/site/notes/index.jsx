@@ -2,7 +2,7 @@ import './notes.css'
 
 // Measured, not in the preset. Source: launch/gpu_parity.json, random_drops_24T: 12 random groups of 65,536 strips, share on target after 24 beats, [min, max] in whole percent.
 const GROUPS = { n: 12, beats: 24, calm: { hybrid: [79, 100], sac: [76, 100], lqr: [33, 60] }, noisy: { hybrid: [68, 92], sac: 3, lqr: [38, 61] } }
-const REPO = 'https://github.com/devansh-gr/CHRONOS'
+const REPO = 'https://github.com/devansh-gr/duffing-chaos-control'
 const rg = ([a, b]) => `${a} to ${b}%`
 const sci = v => { const [m, e] = v.toExponential(1).split('e'); return <>{m} × 10<sup>{e.replace('-', '−')}</sup></> }
 
@@ -96,7 +96,7 @@ export default function Notes({ preset }) {
     <footer className="notes-foot">
       <div>
         <h3>Run it yourself</h3>
-        <pre><code>{`git clone ${REPO}\ncd CHRONOS\n./dev.sh`}</code></pre>
+        <pre><code>{`git clone ${REPO}\ncd duffing-chaos-control\n./dev.sh`}</code></pre>
         <p>Needs Node and uv. The page itself runs without the Python server.</p>
       </div>
       <div>

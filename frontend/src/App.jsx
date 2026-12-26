@@ -1,6 +1,6 @@
 import results from './results.json'
 
-const REPO = 'https://github.com/devansh-gr/CHRONOS', BASE = import.meta.env.BASE_URL
+const REPO = 'https://github.com/devansh-gr/duffing-chaos-control', BASE = import.meta.env.BASE_URL
 const LINES = [['HYBRID', 'Hybrid'], ['SAC_CLEAN', 'SAC (clean)'], ['SAC_ROBUST', 'SAC (robust)'], ['LQR', 'Periodic LQR']]
 const row = (sigma, id) => results.table.find(t => t.sigma === sigma).rows.find(r => r.id === id), cap = (sigma, id) => row(sigma, id).capture
 

@@ -6,7 +6,7 @@ machine takes longer to record but never drops a frame, and two runs step throug
 
     cd frontend && npm run build && npx vite preview           # serve the built site on :4173 (the dev server hot-reloads mid-take)
     python3 launch/record.py                                   # http://localhost:4173/, 21 s -> launch/chronos_cut.mp4
-    python3 launch/record.py --url https://devansh-gr.github.io/CHRONOS/ --seconds 21
+    python3 launch/record.py --url https://devansh-gr.github.io/duffing-chaos-control/ --seconds 21
     python3 launch/record.py --seconds 2 --out /tmp/test.mp4   # quick check
 
 Needs Google Chrome, ffmpeg and the Python package `websockets`. The output has no audio track.

@@ -3,6 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{cite,amsmath,amssymb,graphicx,booktabs,threeparttable,textcomp,microtype,etoolbox,pgfplots,xcolor}
 \usepackage[hidelinks]{hyperref}
+\makeatletter\g@addto@macro\UrlSpecials{\do\f{\mbox{f}}}\makeatother % no fi ligature in links, so they copy correctly
 \pgfplotsset{compat=1.17}
 \usepgfplotslibrary{groupplots}
 \usetikzlibrary{arrows.meta,positioning,calc}
@@ -23,7 +24,7 @@
 
 \title{Combining a Learned Targeting Policy with Periodic LQR to Stabilise an Unstable Orbit of a Chaotic Oscillator}
 \author{\IEEEauthorblockN{Devansh Gaur}
-\IEEEauthorblockA{Technical note, December 2026\\ \url{https://github.com/devansh-gr/CHRONOS}}}
+\IEEEauthorblockA{Technical note, December 2026\\ \url{https://github.com/devansh-gr/duffing-chaos-control}}}
 \maketitle
 
 \begin{abstract}
@@ -530,7 +531,7 @@ A hybrid of a learned targeting policy and periodic LQR was compared with its tw
 
 \section*{Reproducibility}
 \sloppy
-The source code, trained weights and result files are available at \url{https://github.com/devansh-gr/CHRONOS}, and an interactive simulation at \url{https://devansh-gr.github.io/CHRONOS/lab/}. In the \texttt{backend} directory, \path{verify_physics.py} regenerates the data of Table~\ref{tab:orbits} and Fig.~\ref{fig:bif}, \path{train_sac.py} trains the policies, and \path{benchmark.py} regenerates the data of Tables~\ref{tab:tune}, \ref{tab:main} and \ref{tab:large}. Run afterwards with the option \texttt{-{}-curves}, it adds the data of Fig.~\ref{fig:curves}. The script \path{paper_analysis.py} performs the paired, targeting, holding, noise and grid analyses, and \path{settled_offset.py} prints the settled offsets of Section~\ref{sec:mechanism}. The script \path{launch/update_rate.mjs} prints the update-rate comparison of Section~\ref{sec:discussion}. The figure data and the remaining measured values were written from the exported files by \path{paper/make_figs.py}.
+The source code, trained weights and result files are available at \url{https://github.com/devansh-gr/duffing-chaos-control}, and an interactive simulation at \url{https://devansh-gr.github.io/duffing-chaos-control/lab/}. In the \texttt{backend} directory, \path{verify_physics.py} regenerates the data of Table~\ref{tab:orbits} and Fig.~\ref{fig:bif}, \path{train_sac.py} trains the policies, and \path{benchmark.py} regenerates the data of Tables~\ref{tab:tune}, \ref{tab:main} and \ref{tab:large}. Run afterwards with the option \texttt{-{}-curves}, it adds the data of Fig.~\ref{fig:curves}. The script \path{paper_analysis.py} performs the paired, targeting, holding, noise and grid analyses, and \path{settled_offset.py} prints the settled offsets of Section~\ref{sec:mechanism}. The script \path{launch/update_rate.mjs} prints the update-rate comparison of Section~\ref{sec:discussion}. The figure data and the remaining measured values were written from the exported files by \path{paper/make_figs.py}.
 
 \fussy
 \begin{thebibliography}{10}

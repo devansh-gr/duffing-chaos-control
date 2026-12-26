@@ -1,11 +1,11 @@
-# CHRONOS
+# Chaos control of the Duffing oscillator
 
 A simulated steel strip hangs between two magnets on a shaking table. Its motion is chaotic. Two controllers, a small neural network and classical control, try to hold it on one repeating path using very small pushes. The AI is good at getting the strip there, the math at keeping it there. AI + math uses each for its own part.
 
 In technical terms: chaos control in the forced double-well Duffing oscillator with SAC, periodic LQR and a hybrid of the two.
 
-Technical note: [paper/chronos_note.pdf](paper/chronos_note.pdf) (short version: https://devansh-gr.github.io/CHRONOS/)  
-Live simulation with every control: https://devansh-gr.github.io/CHRONOS/lab/
+Technical note: [paper/chronos_note.pdf](paper/chronos_note.pdf) (short version: https://devansh-gr.github.io/duffing-chaos-control/)  
+Live simulation with every control: https://devansh-gr.github.io/duffing-chaos-control/lab/
 
     x'' + δx' + αx + βx³ = γ cos(ωt) + u(t),   |u| ≤ u_max,   δ = 0.3, α = −1, β = 1, γ = 0.5, ω = 1.2
 
