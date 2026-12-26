@@ -86,7 +86,7 @@ This is one trained network. Another one could settle closer or farther away.
 
 Those tests used strips that had already settled. A state that has only just reached the hand-off region is harder to keep. We started 1,000 states inside that region with no noise. LQR with the hybrid's own gains kept 57.0% of them, and the hybrid kept 90.6%.
 
-The push is too small. Worked out on the linear model, a push of 0.03 can bring back only 36% of the region. LQR kept 93.9% of the states inside that part and 35.9% of the rest. When the hybrid loses one, the network takes over and brings it back for another try. A hand-off rule built on that limit might do better. We have not tried it.
+The push is too small. Worked out on the linear model, a push of 0.03 can bring back only 36% of the region, measured at the start of a forcing period. LQR kept 93.9% of the states inside that part and 35.9% of the rest. When the hybrid loses one, the network takes over and brings it back for another try. A hand-off rule built on that limit might do better. We have not tried it.
 
 `backend/paper_analysis.py` runs these tests, the paired statistics and the noise sweep, and writes `paper_analysis.json`.
 
