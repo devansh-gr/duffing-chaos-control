@@ -50,7 +50,7 @@ Capture means ‖x − x*(φ)‖ < 0.05 held for the whole final 5 T. Pyragas ga
 | 0.15, 0.01 | 28.9% | 100% (1.69 T) | 100% (1.39 T) | not trained | 100% (1.39 T) |
 | 0.15, 0.02 | 6.6% | 100% (1.70 T) | 99.8% (1.40 T) | not trained | 100% (1.39 T) |
 
-100% means all 1,000 test states settled, not that every possible start must. At 0.15 without noise, all 19,550 grid starts in the paper's Figure 9 settled as well. At 0.03, the starts drawn grey there (black in the demo) needed more than the 25 T test allows: without noise every one of them settled later, within 80 T for the hybrid (`backend/uncaptured.py`).
+100% means all 1,000 test states settled, not that every possible start must. At 0.15 without noise, all 19,550 grid starts in the paper's Figure 9 settled as well. At 0.03, the starts drawn grey there (white in the demo) needed more than the 25 T test allows: without noise every one of them settled later, within 80 T for the hybrid (`backend/uncaptured.py`).
 
 - On its own, SAC is good at the global problem: it carries states across the attractor into the target's neighbourhood. Once it gets there it is brittle, and a little noise wrecks it (87.5% falls to 2.6% at σ = 0.01).
 - Periodic LQR is the reverse. It only works where the linearisation holds, but inside that region the Riccati gains reject noise.
@@ -96,7 +96,7 @@ The push is too small. Worked out on the linear model, a push of 0.03 can bring 
 
 `/` is the technical note in short form: abstract, Figure 8, Table IV, and what the results do and do not prove. Its numbers come from `frontend/src/results.json`, which `paper/make_figs.py` writes.
 
-`/lab/` is the demo, with one input. The map covers initial positions and velocities at forcing phase 0. Colour is the settling time of the hybrid controller without noise: the time after which the error to the target orbit stays below 0.05 (`backend/start_map.py` computes it for 640 x 480 initial states). Clicking a point simulates that initial state with and without control. Zooming recomputes the visible window on the GPU in single precision (`frontend/src/demo/solver.js`). In single precision, states that settle late can score differently from the double-precision map, because the flow is chaotic; the hover label and the clicked run use double precision.
+`/lab/` is the demo, with one input. The map covers initial positions and velocities at forcing phase 0. Colour is the settling time of the hybrid controller without noise: the time after which the error to the target orbit stays below 0.05 (`backend/start_map.py` computes it for 640 x 480 initial states). Clicking a point simulates that initial state with and without control. Zooming recomputes the visible window on the GPU in single precision (`frontend/src/demo/solver.worker.js`). In single precision, states that settle late can score differently from the double-precision map, because the flow is chaotic; the hover label and the clicked run use double precision.
 
 `/ensemble/` is the workbench with 65,536 states on the GPU. It has the flow, a once-per-period strobe, maps of which starts get on target, side-by-side comparison, delayed feedback, all seven orbits and every parameter. It uses the Python engine for non-default parameters and falls back to the static preset without it. In the flow and strobe views it counts a state as on target after 1 period instead of 5.
 

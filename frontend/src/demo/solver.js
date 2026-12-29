@@ -12,7 +12,7 @@ export function makeSolver(preset, table, onTile) {
       if ('ready' in data) return ok(data.ready ? { show, end: () => w.terminate() } : null)
       if (data.id !== id) return
       onTile(data.tile)
-      if (want) next(); else if (step > 1) run(step / 2); else step = 0
+      if (want) next(); else if (step > 0.5) run(step / 2); else step = 0
     }
     w.postMessage({ preset, table })
   })

@@ -1,12 +1,11 @@
 import { N, XM, VM } from './world.js'
 
-export const ON = '#8CF4FF', OFF = '#8F8A9C'
-const STOPS = [[0, 0, 4], [27, 12, 65], [74, 12, 107], [120, 28, 109], [165, 44, 96], [207, 68, 70], [237, 105, 37], [251, 155, 6], [252, 255, 164]]   // inferno
-export const colour = t => {                            // t = 1 caught at once, 0 not caught
-  const q = Math.max(0, Math.min(0.9999, t)) * (STOPS.length - 1), i = Math.floor(q), f = q - i
-  return STOPS[i].map((c, j) => Math.round(c + (STOPS[i + 1][j] - c) * f))
+const INK = '#222222', GREEN = '#2f6b4f'
+const STOPS = [[22, 59, 43], [47, 107, 79], [141, 184, 162], [219, 232, 224], [255, 255, 255]]        // settles at once to 20 periods
+export const shade = s => {                             // s in tenths of a period; 255 is later than 20 periods
+  const q = Math.min(1, s / 200) ** 0.62 * (STOPS.length - 1), i = Math.min(STOPS.length - 2, Math.floor(q))
+  return STOPS[i].map((c, j) => Math.round(c + (STOPS[i + 1][j] - c) * (q - i)))
 }
-export const shade = s => s === 255 ? [0, 0, 4] : colour(0.12 + 0.88 * Math.max(0, 1 - s / 200) ** 1.15)     // s in tenths of a period, 0 to 200
 
 export function size(cv) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight
@@ -62,24 +61,22 @@ export function paintRun(cv, orbit, r, mix, cam, now) {
   const [c, w, h] = size(cv), V = view(w, h, cam), P = q => [V.X(q[0]), V.Y(q[1])]
   c.clearRect(0, 0, w, h)
   c.beginPath(); for (const q of orbit) c.lineTo(...P(q)); c.closePath()
-  c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 6; c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke()
+  c.strokeStyle = '#fff'; c.lineWidth = 7; c.stroke(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke()
   if (!r) return
   const a = r.on.path, L = a.length - 1, p0 = a[Math.max(0, L - 1)], p = P([p0[0] + (a[L][0] - p0[0]) * mix, p0[1] + (a[L][1] - p0[1]) * mix])
-  trail(c, V, a, p, 'rgba(0,0,0,.8)', 1.5, 8); trail(c, V, a, p, ON, 1.5, 3)
-  dot(c, p, 11, '#000'); dot(c, p, 8, '#fff')
+  trail(c, V, a, p, '#fff', 1.5, 6); trail(c, V, a, p, INK, 1.5, 1.8)
+  dot(c, p, 11, '#fff'); dot(c, p, 8, INK)
   const age = (now - r.born) / 700
-  if (age < 1) { c.globalAlpha = 1 - age; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(...P(r.start), 6 + 46 * age, 0, 7); c.stroke(); c.globalAlpha = 1 }
+  if (age < 1) { c.globalAlpha = 1 - age; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.arc(...P(r.start), 6 + 46 * age, 0, 7); c.stroke(); c.globalAlpha = 1 }
 }
 
-// position against time for several paths of equal length, newest on the right
-export function paintWave(cv, paths, k, mix) {
-  const [c, w, h] = size(cv), SPAN = 9 * N, L = paths[0][0].length - 1, X = i => w - 8 - (L - i - (1 - mix)) * (w - 8) / SPAN, Y = x => h / 2 - x * (h / 2 - 6) / 1.75
+// the whole recorded path of one motion, small; from step `settled` on it is drawn as the loop
+export function paintMotion(cv, path, k, settled) {
+  const [c, w, h] = size(cv), s = Math.min(w / 3.1, h / 2.5), L = path.length - 1, P = q => [w / 2 + q[0] * s, h / 2 - q[1] * s]
+  const line = (from, to, colour, width) => { c.strokeStyle = colour; c.lineWidth = width; c.beginPath(); for (let i = Math.max(0, from); i <= to; i += 4) c.lineTo(...P(path[i])); c.stroke() }
   c.clearRect(0, 0, w, h)
-  for (const [path, colour] of paths) {
-    c.save(); c.beginPath(); c.rect(0, 0, w - 8, h); c.clip()
-    c.strokeStyle = colour; c.lineWidth = colour === ON ? 2.4 : 1.4; c.beginPath()
-    for (let i = L; i >= Math.max(0, L - SPAN); i -= 2) c.lineTo(X(i), Y(path[i][0]))
-    c.stroke(); c.restore()
-    const p = path[Math.max(0, L - 1)][0]; dot(c, [w - 8, Y(p + (path[L][0] - p) * mix)], 4, colour)
-  }
+  const at = settled === null ? L : Math.max(0, L - (k - settled))
+  line(0, at, settled === null ? '#8a8a8a' : '#c4c4c4', 0.9)
+  if (settled !== null) line(Math.max(at, L - N), L, GREEN, 2.4)
+  dot(c, P(path[L]), 3, settled === null ? INK : GREEN)
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { makeRun, settling, look, inside, N, XM, VM } from './world.js'
 import { makeSolver } from './solver.js'
-import { paintMap, paintRun, paintTile, paintWave, view, shade, table, ON, OFF } from './draw.js'
+import { paintMap, paintRun, paintTile, paintMotion, view, shade, table } from './draw.js'
 
 const BASE = import.meta.env.BASE_URL, SECONDS = 1.4, ZMAX = 60          // wall time of one forcing period, largest zoom
 const ramp = `linear-gradient(90deg, ${Array.from({ length: 11 }, (_, i) => `rgb(${shade(i * 20)})`).join(', ')})`
@@ -15,9 +15,9 @@ async function load() {
 }
 
 export default function Demo() {
-  const map = useRef(null), fx = useRef(null), wave = useRef(null), tip = useRef(null)
+  const map = useRef(null), fx = useRef(null), mOn = useRef(null), mOff = useRef(null), tip = useRef(null)
   const data = useRef(null), run = useRef(null), cam = useRef({ x: 0, v: 0, z: 1 }), goal = useRef({ x: 0, v: 0, z: 1 }), dirty = useRef(true), moved = useRef(-1e9), touch = useRef(new Map()), dragged = useRef(false), hover = useRef(null)
-  const [read, setRead] = useState(null), [dim, setDim] = useState(false), [err, setErr] = useState(null), [box, setBox] = useState(null)
+  const [read, setRead] = useState(null), [err, setErr] = useState(null), [zoomed, setZoomed] = useState(false)
 
   const under = (x, v) => { const t = data.current.tiles.findLast(t => inside(t, x, v)); return t ? look(t, x, v) : [x, v] }
   const start = (x, v) => {
@@ -73,9 +73,8 @@ export default function Demo() {
       raf = requestAnimationFrame(frame)
       const dt = last === null ? 16 : t - last
       if (dirty.current) {
-        const moving = glide(dt), c = cam.current, V = view(fx.current.clientWidth, fx.current.clientHeight, c), fading = paintMap(map.current, data.current.tiles, c, performance.now())
-        const [x0, v1] = V.at(0, 0), [x1, v0] = V.at(fx.current.clientWidth, fx.current.clientHeight)
-        setBox({ x0, x1, v0, v1, z: c.z })
+        const moving = glide(dt), c = cam.current, fading = paintMap(map.current, data.current.tiles, c, performance.now())
+        setZoomed(Math.abs(c.z - 1) > 0.01)
         dirty.current = moving || fading
       }
       acc += last === null ? 0 : Math.min(0.05, (t - last) / 1000) * N / SECONDS
@@ -84,8 +83,8 @@ export default function Demo() {
       const r = run.current
       while (acc >= 1) { r?.step(); acc-- }
       paintRun(fx.current, data.current.orbit, r, acc, cam.current, performance.now())
-      if (r) paintWave(wave.current, [[r.off.path, OFF], [r.on.path, ON]], r.k, acc)
-      if (t - stat > 100) { stat = t; setRead(r && { t: r.k / N, caught: r.caught }); const idle = t - moved.current > 1500; setDim(!!r && idle && cam.current.z < 3); if (idle) tip.current.hidden = true }
+      if (r) { paintMotion(mOff.current, r.off.path, r.k, null); paintMotion(mOn.current, r.on.path, r.k, r.caught === null ? null : r.caught * N) }
+      if (t - stat > 100) { stat = t; setRead(r && { t: r.k / N, caught: r.caught }); if (t - moved.current > 1500) tip.current.hidden = true }
     }
     top.addEventListener('wheel', wheel, { passive: false })
     load().then(d => {
@@ -118,7 +117,7 @@ export default function Demo() {
   }
   const label = p => {
     const w = fx.current.clientWidth, s = settling(data.current.preset, ...under(...view(w, fx.current.clientHeight, cam.current).at(...p)))
-    tip.current.textContent = s === null ? 'over 20 periods' : `${s.toFixed(1)} periods`
+    tip.current.textContent = s === null ? 'over 20 cycles' : `${s.toFixed(1)} cycles`
     tip.current.style.transform = `translate(${p[0] > w - 130 ? p[0] - 118 : p[0] + 16}px, ${Math.max(6, p[1] - 36)}px)`
     tip.current.hidden = false
   }
@@ -129,38 +128,34 @@ export default function Demo() {
     const act = { Enter: () => start((Math.random() - 0.5) * 3.6, (Math.random() - 0.5) * 2), '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), 0: reset, ArrowLeft: () => pan(60, 0), ArrowRight: () => pan(-60, 0), ArrowUp: () => pan(0, 60), ArrowDown: () => pan(0, -60) }[e.key]
     if (act) { e.preventDefault(); act() }
   }
-  const num = a => { const d = box.z < 3 ? 1 : box.z < 20 ? 2 : 3; return (Math.abs(a) < 10 ** -d / 2 ? 0 : a).toFixed(d).replace('-', '\u2212') }
-
   if (err) return <main className="broken"><p>The demo could not load: {err}. <a href={BASE}>Back to the paper</a></p></main>
   const caught = read?.caught != null
   return (
     <main>
-      <figure>
-        <div className="axis y">{box && <><span>{num(box.v0)}</span><span>initial velocity</span><span>{num(box.v1)}</span></>}</div>
-        <div className="stage">
-          <canvas ref={map} className={dim ? 'map dim' : 'map'} aria-hidden="true" />
-          <canvas ref={fx} className={box?.z > 1.01 ? 'fx zoomed' : 'fx'} role="button" tabIndex={0} onClick={click} onKeyDown={key}
-            onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={leave}
-            aria-label="Heat map of settling time against initial position and velocity. Click a point to simulate it, or press Enter for a random one. Plus and minus zoom, arrow keys pan, zero resets." />
-          <span ref={tip} className="tip" hidden />
-          <div className="zoom">
-            {box && Math.abs(box.z - 1) > 0.01 && <button onClick={reset}>Reset</button>}
-            <button onClick={() => zoom(1 / 1.6)} aria-label="Zoom out">{'\u2212'}</button><button onClick={() => zoom(1.6)} aria-label="Zoom in">+</button>
-          </div>
+      <header>
+        <h1>controlling chaos with a small force</h1>
+        <p>click anywhere on the map to choose the starting position (across) and velocity (up). a small control force then moves the motion onto the loop.</p>
+      </header>
+      <div className="stage">
+        <canvas ref={map} aria-hidden="true" />
+        <canvas ref={fx} className={zoomed ? 'fx zoomed' : 'fx'} role="button" tabIndex={0} onClick={click} onKeyDown={key}
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={leave}
+          aria-label="Heat map of settling time against starting position and velocity. Click a point to simulate it, or press Enter for a random one. Plus and minus zoom, arrow keys pan, zero resets." />
+        <span ref={tip} className="tip" hidden />
+        <div className="zoom">
+          {zoomed && <button onClick={reset}>reset</button>}
+          <button onClick={() => zoom(1 / 1.6)} aria-label="Zoom out">{'\u2212'}</button><button onClick={() => zoom(1.6)} aria-label="Zoom in">+</button>
         </div>
-        <div className="axis x">{box && <><span>{num(box.x0)}</span><span>initial position</span><span>{num(box.x1)}</span></>}</div>
-      </figure>
-      <aside>
-        <h1>Controlling chaos with a small force</h1>
-        <p>Click a point to simulate it. The controller moves it onto the white orbit.</p>
-        <p className="count" role="status" data-caught={caught}><b>{read ? (caught ? read.caught : read.t).toFixed(1) : '0.0'}</b>{caught ? 'periods to settle' : 'periods elapsed'}</p>
-        <section>
-          <canvas ref={wave} role="img" aria-label="Position over time with control and without control, from the same initial state" />
-          <p className="key"><span className="on">with control</span><span>without</span></p>
-        </section>
-        <div className="scale"><i style={{ background: ramp }} /><i className="never" /><span>0</span><span>20 periods to settle</span><span>&gt; 20</span></div>
-        <a href={BASE}>Read the paper</a>
-      </aside>
+      </div>
+      <div className="under">
+        <span role="status">{caught ? `settled after ${read.caught.toFixed(1)} cycles` : `${(read?.t ?? 0).toFixed(1)} cycles, not settled yet`}</span>
+        <span className="scale">settles fast <i style={{ background: ramp }} /> slow</span>
+      </div>
+      <section>
+        <div><canvas ref={mOff} aria-hidden="true" /><p>without control<br /><span>the motion does not settle</span></p></div>
+        <div><canvas ref={mOn} aria-hidden="true" /><p>with control<br /><span>{caught ? 'it repeats the same loop' : 'moving to the loop'}</span></p></div>
+      </section>
+      <a href={BASE}>read the paper</a>
     </main>
   )
 }
