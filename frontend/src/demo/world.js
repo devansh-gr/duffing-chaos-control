@@ -1,35 +1,24 @@
-// One oscillator under the hybrid controller, with the history that the pictures draw.
-import { Lane, context, mlp, N, REPEAT, LOCK } from '../sim.js'
+// One run per click: the same start with the hybrid controller and without it, both from forcing phase 0 and without noise.
+import { Lane, context, N, LOCK } from '../sim.js'
 
-export const SPAN = 7                                   // forcing periods of history kept on screen
-export const NONE = 0, SAC = 1, LQR = 2                 // who is pushing
-export const QUIET = 0.001, ROUGH = 0.02                // slider range; a little noise is always present, so the ball leaves the path when control stops
+export { N }
+export const NX = 640, NV = 480, XM = 2.4, VM = 1.8     // grid of backend/start_map.py
+export const KEEP = 14 * N                              // steps of path kept
+export const cell = (x, v) => [Math.min(NX - 1, Math.max(0, Math.floor((x + XM) / (2 * XM) * NX))), Math.min(NV - 1, Math.max(0, Math.floor((VM - v) / (2 * VM) * NV)))]
+export const centre = (i, j) => [-XM + (i + 0.5) * 2 * XM / NX, VM - (j + 0.5) * 2 * VM / NV]
 
-export function makeWorld(preset) {
-  const ctx = context(preset), sac = mlp(ctx.sac)
-  const lane = new Lane(ctx, 'none', [0.3], [0.1], QUIET, 8)
-  const hist = []                                       // one record per step: position, target position, push, who
-  let on = false, repeats = 0
-  const who = () => !on ? NONE : lane.inside[0] ? LQR : SAC
-  const step = () => {
-    lane.step()
-    repeats = lane.err[0] < LOCK ? repeats + 1 : 0
-    hist.push([lane.x[0], ctx.orbit[lane.k % N][0], lane.u[0], who(), lane.v[0]])
-    if (hist.length > SPAN * N + 1) hist.shift()
+export function makeRun(preset, x, v) {
+  const ctx = context(preset), arm = c => ({ lane: new Lane(ctx, c, [x], [v]), path: [[x, v]] })
+  const run = { on: arm('hybrid'), off: arm('none'), k: 0, caught: null }
+  run.step = () => {
+    for (const a of [run.on, run.off]) {
+      a.lane.step(); a.path.push([a.lane.x[0], a.lane.v[0]])
+      if (a.path.length > KEEP) a.path.shift()
+    }
+    run.k++
+    const s = run.on.lane.streak[0]
+    if (s === 0) run.caught = null
+    else if (s >= N && run.caught === null) run.caught = (run.k - s) / N     // on the path for one full period
   }
-  for (let i = 0; i < 40 * N; i++) step()
-  return {
-    ctx, lane, hist, step, who,
-    get on() { return on },
-    get repeats() { return on ? Math.floor(repeats / N) : 0 },
-    setOn(v) { on = v; lane.ctrl = v ? 'hybrid' : 'none'; lane.inside[0] = 0; lane.usac[0] = 0; repeats = 0 },
-    setNoise(s) { lane.sigma = s },
-    // the control map: push at state (x, v) and who gives it, at step k. Same law as Lane.force without the exit margin.
-    push(x, v, k) {
-      const i = k % N, [xs, vs] = ctx.orbit[i], ex = x - xs, ev = v - vs, P = ctx.hyb.P[i], K = ctx.hyb.K[i]
-      if (P[0] * ex * ex + 2 * P[1] * ex * ev + P[2] * ev * ev <= ctx.hyb.r ** 2) return [Math.max(-1, Math.min(1, -(K[0] * ex + K[1] * ev) / ctx.umax)), LQR]
-      const ph = 2 * Math.PI * (i - i % REPEAT) / N
-      return [sac([x, v, Math.sin(ph), Math.cos(ph), ex, ev]), SAC]
-    },
-  }
+  return run
 }

@@ -1,111 +1,87 @@
-import { N } from '../sim.js'
-import { SPAN, NONE } from './world.js'
+import { N, NX, NV, XM, VM } from './world.js'
 
-export const INK = '#111', SOFT = '#555', HAIR = '#E3E3E3', BAND = '#D5D8DC', COLOR = ['#111', '#C8511B', '#2B4C9B']   // none, SAC, LQR: the paper's colours
-const FONT = "15px 'Latin Modern Roman', 'STIX Two Text', Charter, Georgia, 'Times New Roman', serif"
-const XR = 1.85                                         // both pictures share this position axis
+export const ON = '#8CF4FF', OFF = '#C9C6D2'
+const STOPS = [[0, 0, 4], [27, 12, 65], [74, 12, 107], [120, 28, 109], [165, 44, 96], [207, 68, 70], [237, 105, 37], [251, 155, 6], [252, 255, 164]]   // inferno
+export const colour = t => {                            // t = 1 caught at once, 0 not caught
+  const q = Math.max(0, Math.min(0.9999, t)) * (STOPS.length - 1), i = Math.floor(q), f = q - i
+  return STOPS[i].map((c, j) => Math.round(c + (STOPS[i + 1][j] - c) * f))
+}
+export const shade = s => s === 255 ? [0, 0, 4] : colour(0.12 + 0.88 * (1 - s / 200) ** 1.15)     // s in tenths of a period, 0 to 200
 
-export function fit(cv) {
+export function size(cv) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr) }
   const c = cv.getContext('2d')
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h)
-  c.font = FONT; c.lineCap = 'round'; c.lineJoin = 'round'
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.lineJoin = 'round'
   return [c, w, h]
 }
-const text = (c, s, x, y, align = 'left', fill = SOFT) => { c.textAlign = align; c.lineWidth = 4; c.strokeStyle = '#fff'; c.strokeText(s, x, y); c.fillStyle = fill; c.fillText(s, x, y) }
-function arrow(c, x, y, len, color, width, head) {
-  if (Math.abs(len) < 1) return
-  head = Math.min(head, Math.abs(len) * 0.7)
-  const s = Math.sign(len), tip = x + len
-  c.strokeStyle = c.fillStyle = color; c.lineWidth = width
-  c.beginPath(); c.moveTo(x, y); c.lineTo(tip - s * head * 0.8, y); c.stroke()
-  c.beginPath(); c.moveTo(tip, y); c.lineTo(tip - s * head, y - head * 0.62); c.lineTo(tip - s * head, y + head * 0.62); c.fill()
+// the grid always covers the picture, with one scale for both axes
+export function view(w, h) {
+  const s = Math.max(w / (2 * XM), h / (2 * VM))
+  return { s, X: x => w / 2 + x * s, Y: v => h / 2 - v * s, at: (px, py) => [(px - w / 2) / s, (h / 2 - py) / s] }
 }
 
-// the ball on the rocking energy landscape U(x, t) = a x^2/2 + b x^4/4 - g x cos(wt), and its path on the paper below
-export function drawBall(cv, W, st) {
-  const [c, w, h] = fit(cv), { a, b, g } = W.ctx.prm, top = h * 0.4, s = Math.min(w / (2 * XR), 230), X = x => w / 2 + x * s
-  const U = x => a * x * x / 2 + b * x ** 4 / 4 - g * x * Math.cos(2 * Math.PI * st.k / N), Y = u => top * 0.6 - u * top * 0.4
-  const color = COLOR[W.who()], px = X(st.x), r = 13
-
-  // paper: rules once per forcing period, the target path as a wide band, then what the ball did
-  const y0 = top + 26, dy = (h - y0) / (SPAN * N), H = W.hist, L = H.length - 1, frac = st.k - W.lane.k   // frac <= 0
-  const Yt = i => y0 + (L - i + frac) * dy
-  c.strokeStyle = HAIR; c.lineWidth = 1
-  for (let i = L - (W.lane.k % N); i > 0; i -= N) { const y = Yt(i); if (y > y0) { c.beginPath(); c.moveTo(X(-XR), y); c.lineTo(X(XR), y); c.stroke() } }
-  c.save(); c.beginPath(); c.rect(0, y0, w, h - y0); c.clip()
-  c.strokeStyle = BAND; c.lineWidth = 11; c.beginPath()
-  for (let i = L; i >= 0; i -= 4) c.lineTo(X(H[i][1]), Yt(i))
-  c.stroke()
-  c.lineWidth = 3
-  for (let i = L; i > 0;) {
-    const m = H[i][3]; c.strokeStyle = COLOR[m]; c.beginPath(); c.moveTo(X(H[i][0]), Yt(i))
-    do { i = Math.max(0, i - 3); c.lineTo(X(H[i][0]), Yt(i)) } while (i > 0 && H[i][3] === m)
-    c.stroke()
-  }
-  const fade = c.createLinearGradient(0, h - 60, 0, h); fade.addColorStop(0, 'rgba(255,255,255,0)'); fade.addColorStop(1, '#fff')
-  c.fillStyle = fade; c.fillRect(0, h - 60, w, 60)
-  c.restore()
-
-  // ground
-  c.beginPath(); c.moveTo(X(-XR), y0)
-  for (let x = -XR; x <= XR + 1e-9; x += XR / 80) c.lineTo(X(x), Math.min(y0 - 8, Y(U(x))))
-  c.lineTo(X(XR), y0 - 8); c.lineTo(X(-XR), y0 - 8); c.closePath()
-  c.fillStyle = '#ECEEF0'; c.fill()
-  c.beginPath(); for (let x = -XR; x <= XR + 1e-9; x += XR / 80) c.lineTo(X(x), Y(U(x)))
-  c.strokeStyle = INK; c.lineWidth = 2; c.stroke()
-
-  // pen line, ball, push
-  const slope = (Y(U(st.x + 0.01)) - Y(U(st.x - 0.01))) / (0.02 * s), n = Math.hypot(1, slope), bx = px + slope / n * r, by = Y(U(st.x)) - r / n
-  c.strokeStyle = color; c.lineWidth = 1; c.setLineDash([2, 5]); c.beginPath(); c.moveTo(px, by + r + 4); c.lineTo(px, y0); c.stroke(); c.setLineDash([])
-  c.fillStyle = color; c.beginPath(); c.arc(px, y0, 5, 0, 7); c.fill()
-  c.beginPath(); c.arc(bx, by, r, 0, 7); c.fill()
-  const u = W.lane.u[0] / W.ctx.umax * st.fade
-  arrow(c, bx + Math.sign(u) * (r + 6), by, u * 64, color, Math.min(5, Math.abs(u) * 40), 13)
-  text(c, 'latest', X(-XR) + 2, y0 + 20); text(c, 'earlier', X(-XR) + 2, h - 12)
+export function paintMap(cv, settle) {
+  const tile = document.createElement('canvas'); tile.width = NX; tile.height = NV
+  const t = tile.getContext('2d'), im = t.createImageData(NX, NV)
+  for (let i = 0; i < settle.length; i++) { const [r, g, b] = shade(settle[i]); im.data.set([r, g, b, 255], 4 * i) }
+  t.putImageData(im, 0, 0)
+  const [c, w, h] = size(cv), V = view(w, h)
+  c.imageSmoothingEnabled = false
+  c.drawImage(tile, V.X(-XM), V.Y(VM), 2 * XM * V.s, 2 * VM * V.s)
 }
 
-// the control map: at every position and speed, which way the controller would push now
-export function drawMap(cv, W, st) {
-  const [c, w, h] = fit(cv), VR = 1.3, bot = 26, s = Math.min(w / (2 * XR), 230), X = x => w / 2 + x * s, Yv = v => (h - bot) / 2 - v * (h - bot) / (2 * VR)
-  const k = Math.floor(st.k), step = Math.max(24, s * 0.135), nx = Math.floor(XR * s / step), ny = Math.floor((h - bot) / 2 / (step * 0.8))
-  for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) {
-    const x = i * step / s, py = (h - bot) / 2 + j * step * 0.8, v = -(py - (h - bot) / 2) * 2 * VR / (h - bot)
-    if (st.fade < 0.02) { c.fillStyle = '#C4C8CC'; c.fillRect(X(x) - 1, py - 1, 2, 2); continue }
-    const [u, m] = W.push(x, v, k), len = u * step * 0.8 * st.fade
-    c.globalAlpha = m === 2 ? 1 : 0.5
-    if (Math.abs(len) < 2) { c.fillStyle = COLOR[m]; c.fillRect(X(x) - 1, py - 1, 2, 2) } else arrow(c, X(x) - len / 2, py, len, COLOR[m], 1.6, 5.5)
+function trail(c, V, path, head, colour, recent, old, width) {
+  const L = path.length - 1, CH = 32
+  c.lineCap = 'butt'; c.strokeStyle = colour
+  for (let b = L; b > 0; b -= CH) {
+    const age = (L - b) / N, a = Math.max(age < recent ? 1 - age / recent * (1 - old) : old * (1 - (age - recent) / 13), 0)
+    if (a < 0.02) break
+    c.beginPath(); c.moveTo(...(b === L ? head : [V.X(path[b][0]), V.Y(path[b][1])]))
+    for (let i = b - (b === L ? 0 : 2); i >= Math.max(0, b - CH); i -= 2) c.lineTo(V.X(path[i][0]), V.Y(path[i][1]))
+    c.globalAlpha = a; c.lineWidth = width; c.stroke()
   }
   c.globalAlpha = 1
-  c.strokeStyle = BAND; c.lineWidth = 8; c.beginPath()
-  for (const [x, v] of W.ctx.orbit) c.lineTo(X(x), Yv(v))
-  c.closePath(); c.stroke()
-  const [xs, vs] = W.ctx.orbit[k % N]
-  c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.arc(X(xs), Yv(vs), 9, 0, 7); c.fill(); c.stroke()
-  const H = W.hist, L = H.length - 1, len = Math.round(N * 0.6)
-  c.lineCap = 'butt'
-  for (let i = L; i > L - len; i -= 3) {
-    c.globalAlpha = (1 - (L - i) / len) ** 1.5; c.strokeStyle = COLOR[H[i][3]]; c.lineWidth = 3
-    c.beginPath(); c.moveTo(X(H[i][0]), Yv(H[i][4])); c.lineTo(X(H[i - 3][0]), Yv(H[i - 3][4])); c.stroke()
-  }
-  c.globalAlpha = 1; c.fillStyle = COLOR[W.who()]; c.beginPath(); c.arc(X(st.x), Yv(st.v), 7, 0, 7); c.fill()
-  text(c, 'position →', X(XR) - 4, h - 6, 'right'); text(c, 'speed ↑', X(-XR) + 2, 16)
+}
+const dot = (c, p, r, fill) => { c.fillStyle = fill; c.beginPath(); c.arc(...p, r, 0, 7); c.fill() }
+
+export function paintRuns(cv, orbit, runs, mix, hover, now) {
+  const [c, w, h] = size(cv), V = view(w, h), P = q => [V.X(q[0]), V.Y(q[1])]
+  c.clearRect(0, 0, w, h)
+  c.beginPath(); for (const q of orbit) c.lineTo(...P(q)); c.closePath()
+  c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 6; c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke()
+
+  const at = a => { const L = a.path.length - 1, p = a.path[Math.max(0, L - 1)], q = a.path[L]; return P([p[0] + (q[0] - p[0]) * mix, p[1] + (q[1] - p[1]) * mix]) }
+  runs.forEach((r, i) => {
+    const last = i === runs.length - 1, p = at(r.on)
+    if (last) {
+      const g = at(r.off)
+      trail(c, V, r.off.path, g, 'rgba(0,0,0,.8)', 0.8, 0.16, 5); trail(c, V, r.off.path, g, OFF, 0.8, 0.22, 2)
+      dot(c, g, 8, '#000'); dot(c, g, 6, OFF)
+      trail(c, V, r.on.path, p, 'rgba(0,0,0,.85)', 1.6, 0.3, 8)
+      c.shadowColor = ON; c.shadowBlur = 14; trail(c, V, r.on.path, p, ON, 1.6, 0.4, 3); c.shadowBlur = 0
+    } else trail(c, V, r.on.path.slice(-90), p, ON, 0.35, 0, 3)
+    c.shadowColor = ON; c.shadowBlur = last ? 26 : 12; dot(c, p, last ? 9 : 6, '#fff'); c.shadowBlur = 0
+    if (last) {
+      const u = r.on.lane.u[0] / r.on.lane.ctx.umax                  // the push, as a jet on the side it pushes from
+      if (Math.abs(u) > 0.08) { const d = -Math.sign(u); c.fillStyle = '#fff'; c.globalAlpha = 0.9; c.beginPath(); c.moveTo(p[0] + d * 12, p[1] - 5); c.lineTo(p[0] + d * (12 + 30 * Math.abs(u)), p[1]); c.lineTo(p[0] + d * 12, p[1] + 5); c.fill(); c.globalAlpha = 1 }
+      const age = (now - r.born) / 700, o = P(r.start)
+      c.strokeStyle = '#fff'
+      if (age < 1) { c.globalAlpha = 1 - age; c.lineWidth = 2; c.beginPath(); c.arc(...o, 6 + 46 * age, 0, 7); c.stroke(); c.globalAlpha = 1 }
+    }
+  })
+  if (hover) { c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(...hover, 12, 0, 7); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.stroke() }
 }
 
-// the push that was actually used, with its limit
-export function drawPush(cv, W, st) {
-  const [c, w, h] = fit(cv), H = W.hist, L = H.length - 1, mid = h / 2, amp = h / 2 - 16, X = i => w - 8 - (L - i + st.k - W.lane.k) * (w - 8) / (SPAN * N)
-  c.strokeStyle = HAIR; c.lineWidth = 1; c.beginPath(); c.moveTo(0, mid); c.lineTo(w, mid); c.stroke()
-  c.strokeStyle = SOFT; c.setLineDash([2, 5]); for (const y of [mid - amp, mid + amp]) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke() } c.setLineDash([])
-  for (let i = L; i > 0;) {
-    const m = H[i][3], from = i
-    c.beginPath(); c.moveTo(X(i), mid)
-    do { c.lineTo(X(i), mid - H[i][2] / W.ctx.umax * amp); i = Math.max(0, i - 2) } while (i > 0 && H[i][3] === m)
-    if (m === NONE) continue
-    c.lineTo(X(i), mid); c.closePath(); c.globalAlpha = 0.28; c.fillStyle = COLOR[m]; c.fill(); c.globalAlpha = 1
-    c.beginPath(); for (let j = from; j > i; j -= 2) c.lineTo(X(j), mid - H[j][2] / W.ctx.umax * amp)
-    c.strokeStyle = COLOR[m]; c.lineWidth = 1.6; c.stroke()
-  }
-  text(c, 'limit', 2, mid - amp + 5)
+// position against time, newest on the right, one faint rule per forcing period
+export function paintWave(cv, path, k, mix, colour) {
+  const [c, w, h] = size(cv), SPAN = 9 * N, L = path.length - 1, X = i => w - 8 - (L - i - (1 - mix)) * (w - 8) / SPAN, Y = x => h / 2 - x * (h / 2 - 6) / 1.75
+  c.clearRect(0, 0, w, h)
+  c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = 1
+  for (let i = L - k % N; X(i) > 0; i -= N) { c.beginPath(); c.moveTo(X(i), 0); c.lineTo(X(i), h); c.stroke() }
+  c.save(); c.beginPath(); c.rect(0, 0, w - 8, h); c.clip()
+  c.strokeStyle = colour; c.lineWidth = 2.2; c.beginPath()
+  for (let i = L; i >= Math.max(0, L - SPAN); i -= 2) c.lineTo(X(i), Y(path[i][0]))
+  c.stroke(); c.restore()
+  const p = path[Math.max(0, L - 1)][0]; dot(c, [w - 8, Y(p + (path[L][0] - p) * mix)], 4, colour)
 }

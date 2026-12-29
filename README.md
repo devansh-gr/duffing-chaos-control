@@ -94,7 +94,7 @@ The push is too small. Worked out on the linear model, a push of 0.03 can bring 
 
 `/` is the technical note in short form: abstract, Figure 8, Table IV, and what the results do and do not prove. Its numbers come from `frontend/src/results.json`, which `paper/make_figs.py` writes.
 
-`/lab/` is the demo: one ball under the hybrid controller, the push it would give at every position and speed, and two inputs (control on or off, and how much disturbance). It never sets the noise to exactly zero (the slider starts at 0.001), so the ball drifts off when you switch control off.
+`/lab/` is the demo, with one input. The picture maps every starting position and speed, coloured by how long the hybrid needs to catch it without noise (`backend/start_map.py` computes it on 640 x 480 starts). Click a point and that start runs on the map, next to the same start without control.
 
 `/ensemble/` is the workbench with 65,536 states on the GPU. It has the flow, a once-per-period strobe, maps of which starts get on target, side-by-side comparison, delayed feedback, all seven orbits and every parameter. It uses the Python engine for non-default parameters and falls back to the static preset without it. In the flow and strobe views it counts a state as on target after 1 period instead of 5.
 

@@ -1,73 +1,93 @@
 import { useEffect, useRef, useState } from 'react'
-import { N } from '../sim.js'
-import { makeWorld, NONE, SAC, QUIET, ROUGH } from './world.js'
-import { drawBall, drawMap, drawPush } from './draw.js'
+import { makeRun, cell, centre, N, NX } from './world.js'
+import { paintMap, paintRuns, paintWave, view, shade, ON, OFF } from './draw.js'
 
-const BASE = import.meta.env.BASE_URL, SECONDS = 1.4   // wall time of one forcing period
-const say = (who, n) => who === NONE ? 'No control. The motion never repeats.'
-  : n >= 1 ? `On the path. It has repeated ${n === 1 ? 'once' : `${n} times in a row`}.`
-  : who === SAC ? 'The neural network pushes it toward the path.' : 'Close to the path. Classical control takes over.'
+const BASE = import.meta.env.BASE_URL, SECONDS = 1.4, MANY = 8          // wall time of one forcing period, runs kept on the map
+const ramp = `linear-gradient(90deg, ${Array.from({ length: 11 }, (_, i) => `rgb(${shade(i * 20)})`).join(', ')})`
+
+async function load() {
+  const [preset, img] = await Promise.all([fetch(`${BASE}preset_default.json`).then(r => r.json()), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('the map is missing')); i.src = `${BASE}start_map.png` })])
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height
+  const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0)
+  const d = c.getImageData(0, 0, img.width, img.height).data
+  return { preset, settle: Uint8Array.from({ length: d.length / 4 }, (_, i) => d[4 * i]) }
+}
 
 export default function Demo() {
-  const ball = useRef(null), map = useRef(null), push = useRef(null), world = useRef(null)
-  const run = useRef(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)   // otherwise it starts with the switch
-  const [on, setOn] = useState(false), [rough, setRough] = useState(0), [status, setStatus] = useState([NONE, 0]), [err, setErr] = useState(null)
+  const map = useRef(null), fx = useRef(null), wOn = useRef(null), wOff = useRef(null), tip = useRef(null)
+  const data = useRef(null), runs = useRef([]), hover = useRef(null), moved = useRef(0)
+  const [read, setRead] = useState(null), [dim, setDim] = useState(false), [err, setErr] = useState(null)
+
+  const start = (x, v) => {
+    if (!data.current) return
+    const [i, j] = cell(x, v), at = centre(i, j)                        // the exact start that the map scored
+    const r = makeRun(data.current.preset, ...at)
+    Object.assign(r, { start: at, born: performance.now() })
+    runs.current = [...runs.current.slice(1 - MANY), r]
+    moved.current = -1e9
+  }
 
   useEffect(() => {
-    let raf, last = null, acc = 0, fade = 0, shown = '', since = 0, prev = null
+    let raf, last = null, acc = 0, stat = 0, dead = false
+    const paint = () => data.current && paintMap(map.current, data.current.settle)
+    const ro = new ResizeObserver(paint)
     const frame = t => {
       raf = requestAnimationFrame(frame)
-      const W = world.current, dt = last === null ? 0 : Math.min(0.05, (t - last) / 1000)
+      acc += last === null ? 0 : Math.min(0.05, (t - last) / 1000) * N / SECONDS
       last = t
-      if (run.current) acc += dt * N / SECONDS
-      while (acc >= 1) { prev = [W.lane.x[0], W.lane.v[0]]; W.step(); acc-- }
-      fade += ((W.on ? 1 : 0) - fade) * Math.min(1, dt * 6)
-      const q = prev || [W.lane.x[0], W.lane.v[0]], mix = (p, c) => p + (c - p) * acc
-      const st = { k: W.lane.k - 1 + acc, x: mix(q[0], W.lane.x[0]), v: mix(q[1], W.lane.v[0]), fade }
-      drawBall(ball.current, W, st); drawMap(map.current, W, st); drawPush(push.current, W, st)
-      const s = [W.who(), W.repeats], key = s.join()
-      if (key !== shown && (t - since > 700 || s[0] === NONE)) { shown = key; since = t; setStatus(s) }   // long enough to read
+      while (acc >= 1) { runs.current.forEach(r => r.step()); acc-- }
+      paintRuns(fx.current, data.current.orbit, runs.current, acc, hover.current, performance.now())
+      const r = runs.current.at(-1)
+      if (r) { paintWave(wOn.current, r.on.path, r.k, acc, ON); paintWave(wOff.current, r.off.path, r.k, acc, OFF) }
+      if (t - stat > 100) { stat = t; setRead(r && { t: r.k / N, caught: r.caught }); const idle = t - moved.current > 1500; setDim(!!r && idle); if (idle) tip.current.hidden = true }
     }
-    fetch(`${BASE}preset_default.json`).then(r => r.json()).then(p => { world.current = makeWorld(p); raf = requestAnimationFrame(frame) }).catch(e => setErr(e.message))
-    const key = e => { if (e.key === ' ' && !e.target.closest('button, input, a')) { e.preventDefault(); run.current = !run.current } }
-    window.addEventListener('keydown', key)
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key) }
-  }, [])
+    load().then(d => {
+      if (dead) return
+      d.orbit = d.preset.orbits.find(o => o.id === 'P1-C').samples
+      data.current = d; ro.observe(map.current); raf = requestAnimationFrame(frame)
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) start(-1.12, 0.62)
+    }).catch(e => setErr(e.message))
+    return () => { dead = true; cancelAnimationFrame(raf); ro.disconnect() }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggle = () => { if (!world.current) return; run.current = true; world.current.setOn(!on); setOn(!on) }
-  const shake = e => { const v = +e.target.value; setRough(v); world.current?.setNoise(QUIET + (ROUGH - QUIET) * v / 100) }
+  const spot = e => {
+    const b = fx.current.getBoundingClientRect(), p = [e.clientX - b.left, e.clientY - b.top]
+    return { p, q: view(b.width, b.height).at(...p), b }
+  }
+  const move = e => {
+    if (e.pointerType !== 'mouse' || !data.current) return
+    const { p, q, b } = spot(e), [i, j] = cell(...q), s = data.current.settle[j * NX + i]
+    hover.current = p; moved.current = performance.now()
+    tip.current.textContent = s === 255 ? 'not caught in 25 periods' : `caught in ${(s / 10).toFixed(1)} periods`
+    tip.current.style.transform = `translate(${p[0] > b.width - 210 ? p[0] - 196 : p[0] + 20}px, ${Math.max(6, p[1] - 38)}px)`
+    tip.current.hidden = false
+  }
+  const leave = () => { hover.current = null; tip.current.hidden = true }
+  const key = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); start((Math.random() - 0.5) * 3.6, (Math.random() - 0.5) * 2) } }
 
-  if (err) return <main><p>The demo could not load: {err}</p></main>
+  if (err) return <main className="broken"><p>The demo could not load: {err}. <a href={BASE}>Back to the paper</a></p></main>
+  const caught = read?.caught != null
   return (
     <main>
-      <header>
-        <div>
-          <h1>Controlling chaos with tiny pushes</h1>
-          <p className={`status s${status[0]}`} role="status">{say(...status)}</p>
+      <div className="stage">
+        <canvas ref={map} className={dim ? 'map dim' : 'map'} aria-hidden="true" />
+        <canvas ref={fx} className="fx" role="button" tabIndex={0} onClick={e => start(...spot(e).q)} onPointerMove={move} onPointerLeave={leave} onKeyDown={key}
+          aria-label="Map of starting positions and speeds. Click a point to start the system there, or press Enter for a random start." />
+        <span ref={tip} className="tip" hidden />
+        <span className="axis x">starting position →</span><span className="axis y">starting speed →</span>
+      </div>
+      <aside>
+        <h1>Controlling chaos with tiny pushes</h1>
+        <p>Every point on this map is one way to start a chaotic system. <strong>Click anywhere to start it there.</strong> The controller then nudges it onto the white loop.</p>
+        <div className="scale">
+          <i style={{ background: ramp }} /><i className="never" />
+          <span>caught at once</span><span>after 20 periods</span><span>not yet</span>
         </div>
-        <div className="inputs">
-          <button role="switch" aria-checked={on} onClick={toggle}><span className="track"><i /></span>Control {on ? 'on' : 'off'}</button>
-          <label>Disturbance<input type="range" min="0" max="100" value={rough} onChange={shake} aria-valuetext={`${rough}%`} /><span>low</span><span>high</span></label>
-        </div>
-      </header>
-      <figure className="ball">
-        <figcaption><b>The system.</b> A ball on ground that keeps rocking. It draws its path on the paper below.</figcaption>
-        <canvas ref={ball} role="img" aria-label="A ball rolls between two valleys. Its position over time is drawn below, next to the target path." />
-      </figure>
-      <figure className="map">
-        <figcaption><b>The controller.</b> {on ? 'For every position and speed, the arrow is the push it would give right now.' : 'Switched off, so it pushes nowhere.'}</figcaption>
-        <canvas ref={map} role="img" aria-label="Map of the push at each position and speed, with the ball's state and the target path." />
-      </figure>
-      <figure className="push">
-        <figcaption><b>The push it used.</b> Never more than 6% of the force rocking the ground.</figcaption>
-        <canvas ref={push} role="img" aria-label="The push over time." />
-      </figure>
-      <footer>
-        <ul>
-          <li><i className="s0" />no control</li><li><i className="s1" />neural network (SAC)</li><li><i className="s2" />classical control (LQR)</li><li><i className="band" />target path</li>
-        </ul>
-        <a href={BASE}>Read the paper</a>
-      </footer>
+        <p className="count" role="status" data-caught={caught}><b>{read ? (caught ? read.caught : read.t).toFixed(1) : '0.0'}</b><span>{caught ? <>periods to catch it.<br />Now it repeats.</> : <>periods so far.<br />Still steering.</>}</span></p>
+        <section><h2 className="on">With control</h2><canvas ref={wOn} role="img" aria-label="Position over time with control" /></section>
+        <section><h2>Same start, no control</h2><canvas ref={wOff} role="img" aria-label="Position over time without control" /></section>
+        <p className="small">The push is never more than 6% of the force that drives the system. A neural network steers from far away, and classical control takes over near the white loop. <a href={BASE}>Read the paper</a></p>
+      </aside>
     </main>
   )
 }
