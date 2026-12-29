@@ -50,7 +50,7 @@ Capture means ‖x − x*(φ)‖ < 0.05 held for the whole final 5 T. Pyragas ga
 | 0.15, 0.01 | 28.9% | 100% (1.69 T) | 100% (1.39 T) | not trained | 100% (1.39 T) |
 | 0.15, 0.02 | 6.6% | 100% (1.70 T) | 99.8% (1.40 T) | not trained | 100% (1.39 T) |
 
-100% means all 1,000 test states settled, not that every possible start must. At 0.15 without noise, all 19,550 grid starts in the paper's Figure 9 settled as well. At 0.03, the starts drawn grey there (white in the demo) needed more than the 25 T test allows: without noise every one of them settled later, within 80 T for the hybrid (`backend/uncaptured.py`).
+100% means all 1,000 test states settled, not that every possible start must. At 0.15 without noise, all 19,550 grid starts in the paper's Figure 9 settled as well. At 0.03, the starts drawn grey there (black in the demo) needed more than the 25 T test allows: without noise every one of them settled later, within 80 T for the hybrid (`backend/uncaptured.py`).
 
 - On its own, SAC is good at the global problem: it carries states across the attractor into the target's neighbourhood. Once it gets there it is brittle, and a little noise wrecks it (87.5% falls to 2.6% at σ = 0.01).
 - Periodic LQR is the reverse. It only works where the linearisation holds, but inside that region the Riccati gains reject noise.

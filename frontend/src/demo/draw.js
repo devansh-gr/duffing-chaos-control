@@ -1,9 +1,10 @@
 import { N, XM, VM } from './world.js'
 
-const INK = '#222222', GREEN = '#2f6b4f'
-const STOPS = [[22, 59, 43], [47, 107, 79], [141, 184, 162], [219, 232, 224], [255, 255, 255]]        // settles at once to 20 periods
+const INK = '#222222', RED = '#cf4446'                  // RED is the middle of the map's own colours
+const STOPS = [[0, 0, 4], [27, 12, 65], [74, 12, 107], [120, 28, 109], [165, 44, 96], [207, 68, 70], [237, 105, 37], [251, 155, 6], [252, 255, 164]]   // inferno
 export const shade = s => {                             // s in tenths of a period; 255 is later than 20 periods
-  const q = Math.min(1, s / 200) ** 0.62 * (STOPS.length - 1), i = Math.min(STOPS.length - 2, Math.floor(q))
+  if (s === 255) return STOPS[0]
+  const q = Math.min(0.9999, 0.12 + 0.88 * Math.max(0, 1 - s / 200) ** 1.15) * (STOPS.length - 1), i = Math.floor(q)
   return STOPS[i].map((c, j) => Math.round(c + (STOPS[i + 1][j] - c) * (q - i)))
 }
 
@@ -60,14 +61,14 @@ const dot = (c, p, r, fill) => { c.fillStyle = fill; c.beginPath(); c.arc(...p, 
 export function paintRun(cv, orbit, r, mix, cam, now) {
   const [c, w, h] = size(cv), V = view(w, h, cam), P = q => [V.X(q[0]), V.Y(q[1])]
   c.clearRect(0, 0, w, h)
-  c.beginPath(); for (const q of orbit) c.lineTo(...P(q)); c.closePath()
-  c.strokeStyle = '#fff'; c.lineWidth = 7; c.stroke(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke()
-  if (!r) return
+  const loop = () => { c.beginPath(); for (const q of orbit) c.lineTo(...P(q)); c.closePath(); c.strokeStyle = INK; c.lineWidth = 7; c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke() }
+  if (!r) return loop()
   const a = r.on.path, L = a.length - 1, p0 = a[Math.max(0, L - 1)], p = P([p0[0] + (a[L][0] - p0[0]) * mix, p0[1] + (a[L][1] - p0[1]) * mix])
-  trail(c, V, a, p, '#fff', 1.5, 6); trail(c, V, a, p, INK, 1.5, 1.8)
-  dot(c, p, 11, '#fff'); dot(c, p, 8, INK)
+  trail(c, V, a, p, INK, 1.5, 6); trail(c, V, a, p, '#fff', 1.5, 2)
+  loop()                                                // over the trail, so the fading trail never greys it
+  dot(c, p, 11, INK); dot(c, p, 8, '#fff')
   const age = (now - r.born) / 700
-  if (age < 1) { c.globalAlpha = 1 - age; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.arc(...P(r.start), 6 + 46 * age, 0, 7); c.stroke(); c.globalAlpha = 1 }
+  if (age < 1) { c.globalAlpha = 1 - age; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(...P(r.start), 6 + 46 * age, 0, 7); c.stroke(); c.globalAlpha = 1 }
 }
 
 // the whole recorded path of one motion, small; from step `settled` on it is drawn as the loop
@@ -77,6 +78,6 @@ export function paintMotion(cv, path, k, settled) {
   c.clearRect(0, 0, w, h)
   const at = settled === null ? L : Math.max(0, L - (k - settled))
   line(0, at, settled === null ? '#8a8a8a' : '#c4c4c4', 0.9)
-  if (settled !== null) line(Math.max(at, L - N), L, GREEN, 2.4)
-  dot(c, P(path[L]), 3, settled === null ? INK : GREEN)
+  if (settled !== null) line(Math.max(at, L - N), L, RED, 2.4)
+  dot(c, P(path[L]), 3, settled === null ? INK : RED)
 }

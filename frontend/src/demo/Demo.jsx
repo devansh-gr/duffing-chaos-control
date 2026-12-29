@@ -134,7 +134,7 @@ export default function Demo() {
     <main>
       <header>
         <h1>controlling chaos with a small force</h1>
-        <p>click anywhere on the map to choose the starting position (across) and velocity (up). a small control force then moves the motion onto the loop.</p>
+        <p>click anywhere on the map to choose the starting position (across) and velocity (up). a small control force then moves the motion onto the white loop.</p>
       </header>
       <div className="stage">
         <canvas ref={map} aria-hidden="true" />
