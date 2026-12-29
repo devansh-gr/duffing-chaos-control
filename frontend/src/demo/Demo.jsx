@@ -58,7 +58,7 @@ export default function Demo() {
     if (e.pointerType !== 'mouse' || !data.current) return
     const { p, q, b } = spot(e), [i, j] = cell(...q), s = data.current.settle[j * NX + i]
     hover.current = p; moved.current = performance.now()
-    tip.current.textContent = s === 255 ? 'not caught in 25 periods' : `caught in ${(s / 10).toFixed(1)} periods`
+    tip.current.textContent = s === 255 ? 'does not settle within 20 periods' : `settles in ${(s / 10).toFixed(1)} periods`
     tip.current.style.transform = `translate(${p[0] > b.width - 210 ? p[0] - 196 : p[0] + 20}px, ${Math.max(6, p[1] - 38)}px)`
     tip.current.hidden = false
   }
@@ -72,21 +72,21 @@ export default function Demo() {
       <div className="stage">
         <canvas ref={map} className={dim ? 'map dim' : 'map'} aria-hidden="true" />
         <canvas ref={fx} className="fx" role="button" tabIndex={0} onClick={e => start(...spot(e).q)} onPointerMove={move} onPointerLeave={leave} onKeyDown={key}
-          aria-label="Map of starting positions and speeds. Click a point to start the system there, or press Enter for a random start." />
+          aria-label="Map of initial positions and velocities. Click a point to simulate that initial state, or press Enter for a random one." />
         <span ref={tip} className="tip" hidden />
-        <span className="axis x">starting position →</span><span className="axis y">starting speed →</span>
+        <span className="axis x">initial position →</span><span className="axis y">initial velocity →</span>
       </div>
       <aside>
-        <h1>Controlling chaos with tiny pushes</h1>
-        <p>Every point on this map is one way to start a chaotic system. <strong>Click anywhere to start it there.</strong> The controller then nudges it onto the white loop.</p>
+        <h1>Controlling chaos with a small force</h1>
+        <p>Each point is an initial position and velocity of a chaotic oscillator. <strong>Click a point to simulate it.</strong> The controller applies a small force to move it onto the target orbit, the white curve.</p>
         <div className="scale">
           <i style={{ background: ramp }} /><i className="never" />
-          <span>caught at once</span><span>after 20 periods</span><span>not yet</span>
+          <span>settles at once</span><span>in 20 periods</span><span>does not</span>
         </div>
-        <p className="count" role="status" data-caught={caught}><b>{read ? (caught ? read.caught : read.t).toFixed(1) : '0.0'}</b><span>{caught ? <>periods to catch it.<br />Now it repeats.</> : <>periods so far.<br />Still steering.</>}</span></p>
+        <p className="count" role="status" data-caught={caught}><b>{read ? (caught ? read.caught : read.t).toFixed(1) : '0.0'}</b><span>{caught ? <>periods to settle.<br />Now on the target orbit.</> : <>periods elapsed.<br />Not settled yet.</>}</span></p>
         <section><h2 className="on">With control</h2><canvas ref={wOn} role="img" aria-label="Position over time with control" /></section>
-        <section><h2>Same start, no control</h2><canvas ref={wOff} role="img" aria-label="Position over time without control" /></section>
-        <p className="small">The push is never more than 6% of the force that drives the system. A neural network steers from far away, and classical control takes over near the white loop. <a href={BASE}>Read the paper</a></p>
+        <section><h2>Same initial state, no control</h2><canvas ref={wOff} role="img" aria-label="Position over time without control" /></section>
+        <p className="small">A period is one cycle of the driving force. The control force is at most 6% of the driving amplitude. A neural network computes it far from the target orbit, and linear feedback (LQR) computes it near the orbit. <a href={BASE}>Read the paper</a></p>
       </aside>
     </main>
   )
