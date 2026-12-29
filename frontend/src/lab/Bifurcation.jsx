@@ -20,7 +20,7 @@ export default function Bifurcation({ data, gamma, onGamma }) {
       data.gamma.forEach((g, i) => { const px = X(g); for (const x of data.x[i]) ctx.fillRect(px, Y(x), 1, 1) })
       ctx.fillStyle = '#55636C'; ctx.font = '15px "Familjen Grotesk"'
       for (let g = 0.2; g < g1; g += 0.1) ctx.fillText(g.toFixed(1), X(g) + 5, H - 5)
-      ctx.fillText('position once per beat, for each table force', 30, 16)
+      ctx.fillText('position once per period, for each forcing amplitude', 30, 16)
     }
     draw()
     const ro = new ResizeObserver(draw); ro.observe(wrap.current)
@@ -40,7 +40,7 @@ export default function Bifurcation({ data, gamma, onGamma }) {
   const left = wrap.current ? ((gamma - g0) / (g1 - g0)) * (W() - 40) + 30 : 0
   return (
     <section className="bif" ref={wrap} onPointerDown={down}>
-      <canvas ref={cv} role="img" aria-label="Bifurcation diagram: where strips end up for each table force. Set the table force with its number." />
+      <canvas ref={cv} role="img" aria-label="Bifurcation diagram: where the motion ends up for each forcing amplitude. Set the forcing with its number." />
       {gamma >= g0 && gamma <= g1 && <div className="hairline" style={{ left }}><span>{gamma.toFixed(3)}</span></div>}
     </section>
   )
