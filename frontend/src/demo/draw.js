@@ -15,32 +15,24 @@ export function size(cv) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.lineJoin = 'round'
   return [c, w, h]
 }
-// One scale for both axes. At zoom 1 the precomputed map just covers the picture.
-export function view(w, h, cam) {
-  const s = Math.max(w / (2 * XM), h / (2 * VM)) * cam.z
-  return { s, X: x => w / 2 + (x - cam.x) * s, Y: v => h / 2 - (v - cam.v) * s, at: (px, py) => [cam.x + (px - w / 2) / s, cam.v - (py - h / 2) / s] }
+// One scale for both axes; the map just covers the picture.
+export function view(w, h) {
+  const s = Math.max(w / (2 * XM), h / (2 * VM))
+  return { s, X: x => w / 2 + x * s, Y: v => h / 2 - v * s, at: (px, py) => [(px - w / 2) / s, (h / 2 - py) / s] }
 }
 
-const table = new Uint32Array(new Uint8ClampedArray(Array.from({ length: 256 }, (_, s) => [...shade(s), 255]).flat()).buffer)    // colour of a settling time in tenths of a period
-export { table }
-export function paintTile(t, s) {
-  const cv = document.createElement('canvas'); cv.width = t.W; cv.height = t.H
-  cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(Uint32Array.from(s, q => table[q]).buffer), t.W, t.H), 0, 0)
-  return { ...t, cv, born: -1e9 }
+// the grey levels of start_map.png (settling time in tenths of a period) turned into colours
+export function makeMap(img) {
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height
+  const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0)
+  const px = c.getImageData(0, 0, cv.width, cv.height), d = px.data, table = Array.from({ length: 256 }, (_, s) => shade(s))
+  for (let i = 0; i < d.length; i += 4) [d[i], d[i + 1], d[i + 2]] = table[d[i]]
+  c.putImageData(px, 0, 0)
+  return cv
 }
-// coarse tiles first; a new one fades in. Returns whether a fade is still running.
-export function paintMap(cv, tiles, cam, now) {
-  const [c, w, h] = size(cv), V = view(w, h, cam)
-  let busy = false
-  c.clearRect(0, 0, w, h)
-  for (const t of tiles) {
-    const X = V.X(t.x0), Y = V.Y(t.v1), W = (t.x1 - t.x0) * V.s, H = (t.v1 - t.v0) * V.s, a = Math.min(1, (now - t.born) / 260)
-    if (X > w || Y > h || X + W < 0 || Y + H < 0) continue
-    if (a < 1) busy = true
-    c.globalAlpha = a; c.imageSmoothingEnabled = true; c.drawImage(t.cv, X, Y, W, H)
-  }
-  c.globalAlpha = 1
-  return busy
+export function paintMap(cv, map) {
+  const [c, w, h] = size(cv), V = view(w, h)
+  c.imageSmoothingQuality = 'high'; c.drawImage(map, V.X(-XM), V.Y(VM), 2 * XM * V.s, 2 * VM * V.s)
 }
 
 function trail(c, V, path, head, colour, recent, width) {
@@ -58,8 +50,8 @@ function trail(c, V, path, head, colour, recent, width) {
 const dot = (c, p, r, fill) => { c.fillStyle = fill; c.beginPath(); c.arc(...p, r, 0, 7); c.fill() }
 
 // the target orbit and the controlled state, nothing else
-export function paintRun(cv, orbit, r, mix, cam, now) {
-  const [c, w, h] = size(cv), V = view(w, h, cam), P = q => [V.X(q[0]), V.Y(q[1])]
+export function paintRun(cv, orbit, r, mix, now) {
+  const [c, w, h] = size(cv), V = view(w, h), P = q => [V.X(q[0]), V.Y(q[1])]
   c.clearRect(0, 0, w, h)
   const loop = () => { c.beginPath(); for (const q of orbit) c.lineTo(...P(q)); c.closePath(); c.strokeStyle = INK; c.lineWidth = 7; c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke() }
   if (!r) return loop()

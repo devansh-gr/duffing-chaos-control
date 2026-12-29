@@ -1,151 +1,75 @@
 import { useEffect, useRef, useState } from 'react'
-import { makeRun, settling, look, inside, N, XM, VM } from './world.js'
-import { makeSolver } from './solver.js'
-import { paintMap, paintRun, paintTile, paintMotion, view, shade, table } from './draw.js'
+import { makeRun, settling, cell, N } from './world.js'
+import { makeMap, paintMap, paintRun, paintMotion, view, shade } from './draw.js'
 
-const BASE = import.meta.env.BASE_URL, SECONDS = 1.4, ZMAX = 60          // wall time of one forcing period, largest zoom
+const BASE = import.meta.env.BASE_URL, SECONDS = 1.4                   // wall time of one forcing period
 const ramp = `linear-gradient(90deg, ${Array.from({ length: 11 }, (_, i) => `rgb(${shade(i * 20)})`).join(', ')})`
 
 async function load() {
   const [preset, img] = await Promise.all([fetch(`${BASE}preset_default.json`).then(r => r.json()), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('the map is missing')); i.src = `${BASE}start_map.png` })])
-  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height
-  const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0)
-  const d = c.getImageData(0, 0, img.width, img.height).data
-  return { preset, tiles: [paintTile({ x0: -XM, x1: XM, v0: -VM, v1: VM, W: img.width, H: img.height }, Uint8Array.from({ length: d.length / 4 }, (_, i) => d[4 * i]))] }
+  return { preset, map: makeMap(img), orbit: preset.orbits.find(o => o.id === 'P1-C').samples }
 }
 
 export default function Demo() {
   const map = useRef(null), fx = useRef(null), mOn = useRef(null), mOff = useRef(null), tip = useRef(null)
-  const data = useRef(null), run = useRef(null), cam = useRef({ x: 0, v: 0, z: 1 }), goal = useRef({ x: 0, v: 0, z: 1 }), dirty = useRef(true), moved = useRef(-1e9), touch = useRef(new Map()), dragged = useRef(false), hover = useRef(null)
-  const [read, setRead] = useState(null), [err, setErr] = useState(null), [zoomed, setZoomed] = useState(false)
+  const data = useRef(null), run = useRef(null), moved = useRef(-1e9), hover = useRef(null)
+  const [read, setRead] = useState(null), [err, setErr] = useState(null)
 
-  const under = (x, v) => { const t = data.current.tiles.findLast(t => inside(t, x, v)); return t ? look(t, x, v) : [x, v] }
   const start = (x, v) => {
     if (!data.current) return
-    const q = under(x, v)                                           // the exact state that the map scored
+    const q = cell(data.current.map, x, v)                             // the exact state that the map scored
     run.current = Object.assign(makeRun(data.current.preset, ...q), { start: q, born: performance.now() })
     moved.current = -1e9
   }
 
-  // the camera glides to its goal; the solver is asked for the window at the goal
-  const zmin = () => data.current?.solver ? 0.5 : 1
-  const aim = g => {
-    const w = fx.current.clientWidth, h = fx.current.clientHeight
-    if (!data.current || !w) return
-    g.z = Math.max(zmin(), Math.min(data.current.solver ? ZMAX : 8, g.z))
-    const half = z => { const { s } = view(w, h, { x: 0, v: 0, z }); return [w / 2 / s, h / 2 / s] }, [X, Y] = half(zmin()), [hx, hy] = half(g.z)
-    g.x = Math.max(hx - X, Math.min(X - hx, g.x)); g.v = Math.max(hy - Y, Math.min(Y - hy, g.v))
-    goal.current = g; dirty.current = true; tip.current.hidden = true
-    data.current.solver?.show({ x0: g.x - hx, x1: g.x + hx, v0: g.v - hy, v1: g.v + hy }, w, h)
-  }
-  const glide = dt => {
-    const c = cam.current, g = goal.current, k = 1 - Math.exp(-dt / 70), z = c.z * (g.z / c.z) ** k
-    const f = Math.abs(g.z / c.z - 1) < 1e-4 ? k : (1 / z - 1 / c.z) / (1 / g.z - 1 / c.z)        // the point under the pointer stays put
-    cam.current = { x: c.x + (g.x - c.x) * f, v: c.v + (g.v - c.v) * f, z }
-    const { s } = view(fx.current.clientWidth, fx.current.clientHeight, g)
-    if (Math.abs(g.z / z - 1) < 1e-4 && Math.hypot(g.x - cam.current.x, g.v - cam.current.v) * s < 0.1) { cam.current = { ...g }; return false }
-    return true
-  }
-  const zoom = (f, px, py) => {
-    const w = fx.current.clientWidth, h = fx.current.clientHeight, g = goal.current
-    px ??= w / 2; py ??= h / 2
-    const [x, v] = view(w, h, g).at(px, py), z = Math.max(zmin(), Math.min(ZMAX, g.z * f)), k = g.z / z
-    aim({ x: x + (g.x - x) * k, v: v + (g.v - v) * k, z })
-  }
-  const pan = (dx, dy, now) => {
-    const { s } = view(fx.current.clientWidth, fx.current.clientHeight, goal.current), g = goal.current
-    aim({ x: g.x - dx / s, v: g.v + dy / s, z: g.z })
-    if (now && Math.abs(cam.current.z / g.z - 1) < 1e-3) cam.current = { ...goal.current }           // a drag follows the hand exactly
-  }
-  const reset = () => aim({ x: 0, v: 0, z: 1 })
-  const add = t => {                                                    // keep the base and the ten newest tiles, coarse ones underneath
-    const d = data.current, all = [...d.tiles.slice(1), { ...t, born: performance.now() }].sort((a, b) => b.born - a.born)
-    all.splice(10).forEach(o => o.cv.close?.())
-    d.tiles = [d.tiles[0], ...all.sort((a, b) => (b.x1 - b.x0) / b.W - (a.x1 - a.x0) / a.W)]
-    dirty.current = true
-  }
-
   useEffect(() => {
     let raf, last = null, acc = 0, stat = 0, dead = false
-    const ro = new ResizeObserver(() => aim({ ...goal.current })), top = fx.current
-    const wheel = e => { e.preventDefault(); const b = top.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.002)), e.clientX - b.left, e.clientY - b.top) }
+    const ro = new ResizeObserver(() => paintMap(map.current, data.current.map))
     const frame = t => {
       raf = requestAnimationFrame(frame)
-      const dt = last === null ? 16 : t - last
-      if (dirty.current) {
-        const moving = glide(dt), c = cam.current, fading = paintMap(map.current, data.current.tiles, c, performance.now())
-        setZoomed(Math.abs(c.z - 1) > 0.01)
-        dirty.current = moving || fading
-      }
       acc += last === null ? 0 : Math.min(0.05, (t - last) / 1000) * N / SECONDS
       last = t
       if (hover.current) { label(hover.current); hover.current = null }
       const r = run.current
       while (acc >= 1) { r?.step(); acc-- }
-      paintRun(fx.current, data.current.orbit, r, acc, cam.current, performance.now())
+      paintRun(fx.current, data.current.orbit, r, acc, performance.now())
       if (r) { paintMotion(mOff.current, r.off.path, r.k, null); paintMotion(mOn.current, r.on.path, r.k, r.caught === null ? null : r.caught * N) }
       if (t - stat > 100) { stat = t; setRead(r && { t: r.k / N, caught: r.caught }); if (t - moved.current > 1500) tip.current.hidden = true }
     }
-    top.addEventListener('wheel', wheel, { passive: false })
     load().then(d => {
       if (dead) return
-      d.orbit = d.preset.orbits.find(o => o.id === 'P1-C').samples
       data.current = d; ro.observe(map.current); raf = requestAnimationFrame(frame)
-      makeSolver(d.preset, table, add).then(s => { if (dead) return s?.end(); d.solver = s; aim({ ...goal.current }) })
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) start(-1.12, 0.62)
     }).catch(e => setErr(e.message))
-    return () => { dead = true; cancelAnimationFrame(raf); data.current?.solver?.end(); ro.disconnect(); top.removeEventListener('wheel', wheel) }
+    return () => { dead = true; cancelAnimationFrame(raf); ro.disconnect() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const at = e => { const b = fx.current.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] }
-  const down = e => { touch.current.set(e.pointerId, at(e)); if (touch.current.size === 1) dragged.current = false; fx.current.setPointerCapture(e.pointerId) }
-  const move = e => {
-    if (!data.current) return
-    const p = at(e), T = touch.current, was = T.get(e.pointerId)
-    moved.current = performance.now()
-    if (was) {                                                          // one pointer pans, two pointers zoom
-      if (!dragged.current && T.size === 1 && Math.hypot(p[0] - was[0], p[1] - was[1]) < 5) return
-      dragged.current = true; tip.current.hidden = true
-      const other = [...T].find(([id]) => id !== e.pointerId)?.[1], gap = q => Math.hypot(q[0] - other[0], q[1] - other[1])
-      if (other) zoom(gap(p) / Math.max(1, gap(was)), (p[0] + other[0]) / 2, (p[1] + other[1]) / 2)
-      pan((p[0] - was[0]) / T.size, (p[1] - was[1]) / T.size, true)
-      T.set(e.pointerId, p)
-      return
-    }
-    if (e.pointerType !== 'mouse') return
-    hover.current = p                                                   // labelled on the next frame
-  }
+  const state = p => view(fx.current.clientWidth, fx.current.clientHeight).at(...p)
+  const move = e => { if (data.current && e.pointerType === 'mouse') { moved.current = performance.now(); hover.current = at(e) } }      // labelled on the next frame
+  const leave = () => { hover.current = null; tip.current.hidden = true }
   const label = p => {
-    const w = fx.current.clientWidth, s = settling(data.current.preset, ...under(...view(w, fx.current.clientHeight, cam.current).at(...p)))
+    const s = settling(data.current.preset, ...cell(data.current.map, ...state(p)))
     tip.current.textContent = s === null ? 'over 20 cycles' : `${s.toFixed(1)} cycles`
-    tip.current.style.transform = `translate(${p[0] > w - 130 ? p[0] - 118 : p[0] + 16}px, ${Math.max(6, p[1] - 36)}px)`
+    tip.current.style.transform = `translate(${p[0] > fx.current.clientWidth - 130 ? p[0] - 118 : p[0] + 16}px, ${Math.max(6, p[1] - 36)}px)`
     tip.current.hidden = false
   }
-  const up = e => touch.current.delete(e.pointerId)
-  const leave = () => { hover.current = null; tip.current.hidden = true }
-  const click = e => { if (!dragged.current) start(...view(fx.current.clientWidth, fx.current.clientHeight, cam.current).at(...at(e))) }
-  const key = e => {
-    const act = { Enter: () => start((Math.random() - 0.5) * 3.6, (Math.random() - 0.5) * 2), '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), 0: reset, ArrowLeft: () => pan(60, 0), ArrowRight: () => pan(-60, 0), ArrowUp: () => pan(0, 60), ArrowDown: () => pan(0, -60) }[e.key]
-    if (act) { e.preventDefault(); act() }
-  }
-  if (err) return <main className="broken"><p>The demo could not load: {err}. <a href={BASE}>Back to the paper</a></p></main>
+  const key = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); start((Math.random() - 0.5) * 3.6, (Math.random() - 0.5) * 2) } }
+
+  if (err) return <main><p>The demo could not load: {err}. <a href={BASE}>Back to the paper</a></p></main>
   const caught = read?.caught != null
   return (
     <main>
       <header>
         <h1>controlling chaos with a small force</h1>
-        <p>click anywhere on the map to choose the starting position (across) and velocity (up). a small control force then moves the motion onto the white loop.</p>
+        <a href={BASE}>read the paper</a>
+        <p>click a starting position (across) and velocity (up). a small force then moves it onto the white loop.</p>
       </header>
       <div className="stage">
         <canvas ref={map} aria-hidden="true" />
-        <canvas ref={fx} className={zoomed ? 'fx zoomed' : 'fx'} role="button" tabIndex={0} onClick={click} onKeyDown={key}
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={leave}
-          aria-label="Heat map of settling time against starting position and velocity. Click a point to simulate it, or press Enter for a random one. Plus and minus zoom, arrow keys pan, zero resets." />
+        <canvas ref={fx} className="fx" role="button" tabIndex={0} onClick={e => start(...state(at(e)))} onKeyDown={key} onPointerMove={move} onPointerLeave={leave}
+          aria-label="Heat map of settling time against starting position and velocity. Click a point to simulate it, or press Enter for a random one." />
         <span ref={tip} className="tip" hidden />
-        <div className="zoom">
-          {zoomed && <button onClick={reset}>reset</button>}
-          <button onClick={() => zoom(1 / 1.6)} aria-label="Zoom out">{'\u2212'}</button><button onClick={() => zoom(1.6)} aria-label="Zoom in">+</button>
-        </div>
       </div>
       <div className="under">
         <span role="status">{caught ? `settled after ${read.caught.toFixed(1)} cycles` : `${(read?.t ?? 0).toFixed(1)} cycles, not settled yet`}</span>
@@ -155,7 +79,6 @@ export default function Demo() {
         <div><canvas ref={mOff} aria-hidden="true" /><p>without control<br /><span>the motion does not settle</span></p></div>
         <div><canvas ref={mOn} aria-hidden="true" /><p>with control<br /><span>{caught ? 'it repeats the same loop' : 'moving to the loop'}</span></p></div>
       </section>
-      <a href={BASE}>read the paper</a>
     </main>
   )
 }
