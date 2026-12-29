@@ -4,12 +4,12 @@ import { Lane, context, N, HOLD } from '../sim.js'
 export { N }
 export const XM = 2.4, VM = 1.8                         // half ranges of backend/start_map.py
 export const KEEP = 14 * N                              // steps of path kept
-// a tile is a rectangle of the map: its bounds, its size in cells, and the settling time of every cell in tenths of a period
+// a tile is a rectangle of the map: its bounds, its size in cells, and its picture
 export const inside = (t, x, v) => x >= t.x0 && x < t.x1 && v > t.v0 && v <= t.v1
-export function look(t, x, v) {                         // the cell under a point, and the exact state it was computed for
+export function look(t, x, v) {                         // the exact state that the cell under a point was computed for
   const i = Math.min(t.W - 1, Math.floor((x - t.x0) / (t.x1 - t.x0) * t.W)), j = Math.min(t.H - 1, Math.floor((t.v1 - v) / (t.v1 - t.v0) * t.H))
   const q = [t.x0 + (i + 0.5) * (t.x1 - t.x0) / t.W, t.v1 - (j + 0.5) * (t.v1 - t.v0) / t.H]
-  return { s: t.s[j * t.W + i], q: t.single ? q.map(Math.fround) : q }
+  return t.single ? q.map(Math.fround) : q
 }
 
 // settling time of one state in periods, or null, in double precision like the run that a click plays (about 3 ms)

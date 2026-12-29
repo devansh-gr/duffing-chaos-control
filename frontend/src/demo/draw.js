@@ -21,18 +21,26 @@ export function view(w, h, cam) {
   return { s, X: x => w / 2 + (x - cam.x) * s, Y: v => h / 2 - (v - cam.v) * s, at: (px, py) => [cam.x + (px - w / 2) / s, cam.v - (py - h / 2) / s] }
 }
 
-export function paintTile(t) {
+const table = new Uint32Array(new Uint8ClampedArray(Array.from({ length: 256 }, (_, s) => [...shade(s), 255]).flat()).buffer)    // colour of a settling time in tenths of a period
+export { table }
+export function paintTile(t, s) {
   const cv = document.createElement('canvas'); cv.width = t.W; cv.height = t.H
-  const c = cv.getContext('2d'), im = c.createImageData(t.W, t.H), table = Array.from({ length: 256 }, (_, s) => shade(s))
-  for (let i = 0; i < t.s.length; i++) { const q = table[t.s[i]]; im.data[4 * i] = q[0]; im.data[4 * i + 1] = q[1]; im.data[4 * i + 2] = q[2]; im.data[4 * i + 3] = 255 }
-  c.putImageData(im, 0, 0)
-  t.cv = cv
-  return t
+  cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(Uint32Array.from(s, q => table[q]).buffer), t.W, t.H), 0, 0)
+  return { ...t, cv, born: -1e9 }
 }
-export function paintMap(cv, tiles, cam) {
+// coarse tiles first; a new one fades in. Returns whether a fade is still running.
+export function paintMap(cv, tiles, cam, now) {
   const [c, w, h] = size(cv), V = view(w, h, cam)
-  c.clearRect(0, 0, w, h); c.imageSmoothingQuality = 'high'
-  for (const t of tiles) c.drawImage(t.cv, V.X(t.x0), V.Y(t.v1), (t.x1 - t.x0) * V.s, (t.v1 - t.v0) * V.s)
+  let busy = false
+  c.clearRect(0, 0, w, h)
+  for (const t of tiles) {
+    const X = V.X(t.x0), Y = V.Y(t.v1), W = (t.x1 - t.x0) * V.s, H = (t.v1 - t.v0) * V.s, a = Math.min(1, (now - t.born) / 260)
+    if (X > w || Y > h || X + W < 0 || Y + H < 0) continue
+    if (a < 1) busy = true
+    c.globalAlpha = a; c.imageSmoothingEnabled = true; c.drawImage(t.cv, X, Y, W, H)
+  }
+  c.globalAlpha = 1
+  return busy
 }
 
 function trail(c, V, path, head, colour, recent, width) {

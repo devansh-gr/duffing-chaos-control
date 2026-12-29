@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { makeRun, settling, look, inside, N, XM, VM } from './world.js'
 import { makeSolver } from './solver.js'
-import { paintMap, paintRun, paintTile, paintWave, view, shade, ON, OFF } from './draw.js'
+import { paintMap, paintRun, paintTile, paintWave, view, shade, table, ON, OFF } from './draw.js'
 
 const BASE = import.meta.env.BASE_URL, SECONDS = 1.4, ZMAX = 60          // wall time of one forcing period, largest zoom
 const ramp = `linear-gradient(90deg, ${Array.from({ length: 11 }, (_, i) => `rgb(${shade(i * 20)})`).join(', ')})`
@@ -11,16 +11,15 @@ async function load() {
   const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height
   const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0)
   const d = c.getImageData(0, 0, img.width, img.height).data
-  const base = paintTile({ x0: -XM, x1: XM, v0: -VM, v1: VM, W: img.width, H: img.height, s: Uint8Array.from({ length: d.length / 4 }, (_, i) => d[4 * i]) })
-  return { preset, tiles: [base], solver: makeSolver(preset) }
+  return { preset, tiles: [paintTile({ x0: -XM, x1: XM, v0: -VM, v1: VM, W: img.width, H: img.height }, Uint8Array.from({ length: d.length / 4 }, (_, i) => d[4 * i]))] }
 }
 
 export default function Demo() {
   const map = useRef(null), fx = useRef(null), wave = useRef(null), tip = useRef(null)
-  const data = useRef(null), run = useRef(null), cam = useRef({ x: 0, v: 0, z: 1 }), moved = useRef(-1e9), wait = useRef(0), touch = useRef(new Map()), dragged = useRef(false), hover = useRef(null)
+  const data = useRef(null), run = useRef(null), cam = useRef({ x: 0, v: 0, z: 1 }), goal = useRef({ x: 0, v: 0, z: 1 }), dirty = useRef(true), moved = useRef(-1e9), touch = useRef(new Map()), dragged = useRef(false), hover = useRef(null)
   const [read, setRead] = useState(null), [dim, setDim] = useState(false), [err, setErr] = useState(null), [box, setBox] = useState(null)
 
-  const under = (x, v) => { const t = data.current.tiles.findLast(t => inside(t, x, v)); return t ? look(t, x, v).q : [x, v] }
+  const under = (x, v) => { const t = data.current.tiles.findLast(t => inside(t, x, v)); return t ? look(t, x, v) : [x, v] }
   const start = (x, v) => {
     if (!data.current) return
     const q = under(x, v)                                           // the exact state that the map scored
@@ -28,46 +27,57 @@ export default function Demo() {
     moved.current = -1e9
   }
 
-  // redraw at once from the tiles we have, then compute the visible window: coarse first, then one cell per pixel
-  const refresh = () => {
-    const d = data.current, w = fx.current.clientWidth, h = fx.current.clientHeight
-    if (!d || !w) return
-    const c = cam.current, zmin = d.solver ? 0.5 : 1
-    c.z = Math.max(zmin, Math.min(d.solver ? ZMAX : 8, c.z))
-    const half = z => { const V = view(w, h, { x: 0, v: 0, z }); return [w / 2 / V.s, h / 2 / V.s] }
-    const [X, Y] = half(Math.min(1, zmin)), [hx, hy] = half(c.z), keep = (a, m) => Math.max(-m, Math.min(m, a))
-    c.x = keep(c.x, X - hx); c.v = keep(c.v, Y - hy)
-    paintMap(map.current, d.tiles, c)
-    const win = { x0: c.x - hx, x1: c.x + hx, v0: c.v - hy, v1: c.v + hy }
-    setBox({ ...win, z: c.z })
-    clearTimeout(wait.current)
-    if (!d.solver) return
-    d.solver.stop()
-    wait.current = setTimeout(async () => {
-      for (const f of [4, 1]) {
-        const t = await d.solver.solve(win, Math.round(w / f), Math.round(h / f))
-        if (!t) return
-        d.tiles = [d.tiles[0], paintTile(t)]
-        paintMap(map.current, d.tiles, cam.current)
-      }
-    }, 160)
+  // the camera glides to its goal; the solver is asked for the window at the goal
+  const zmin = () => data.current?.solver ? 0.5 : 1
+  const aim = g => {
+    const w = fx.current.clientWidth, h = fx.current.clientHeight
+    if (!data.current || !w) return
+    g.z = Math.max(zmin(), Math.min(data.current.solver ? ZMAX : 8, g.z))
+    const half = z => { const { s } = view(w, h, { x: 0, v: 0, z }); return [w / 2 / s, h / 2 / s] }, [X, Y] = half(zmin()), [hx, hy] = half(g.z)
+    g.x = Math.max(hx - X, Math.min(X - hx, g.x)); g.v = Math.max(hy - Y, Math.min(Y - hy, g.v))
+    goal.current = g; dirty.current = true; tip.current.hidden = true
+    data.current.solver?.show({ x0: g.x - hx, x1: g.x + hx, v0: g.v - hy, v1: g.v + hy }, w, h)
+  }
+  const glide = dt => {
+    const c = cam.current, g = goal.current, k = 1 - Math.exp(-dt / 70), z = c.z * (g.z / c.z) ** k
+    const f = Math.abs(g.z / c.z - 1) < 1e-4 ? k : (1 / z - 1 / c.z) / (1 / g.z - 1 / c.z)        // the point under the pointer stays put
+    cam.current = { x: c.x + (g.x - c.x) * f, v: c.v + (g.v - c.v) * f, z }
+    const { s } = view(fx.current.clientWidth, fx.current.clientHeight, g)
+    if (Math.abs(g.z / z - 1) < 1e-4 && Math.hypot(g.x - cam.current.x, g.v - cam.current.v) * s < 0.1) { cam.current = { ...g }; return false }
+    return true
   }
   const zoom = (f, px, py) => {
-    const w = fx.current.clientWidth, h = fx.current.clientHeight, c = cam.current
+    const w = fx.current.clientWidth, h = fx.current.clientHeight, g = goal.current
     px ??= w / 2; py ??= h / 2
-    const [x, v] = view(w, h, c).at(px, py), z = Math.max(data.current?.solver ? 0.5 : 1, Math.min(ZMAX, c.z * f)), k = c.z / z      // keep the point under the pointer still
-    cam.current = { x: x + (c.x - x) * k, v: v + (c.v - v) * k, z }
-    tip.current.hidden = true; refresh()
+    const [x, v] = view(w, h, g).at(px, py), z = Math.max(zmin(), Math.min(ZMAX, g.z * f)), k = g.z / z
+    aim({ x: x + (g.x - x) * k, v: v + (g.v - v) * k, z })
   }
-  const pan = (dx, dy) => { const { s } = view(fx.current.clientWidth, fx.current.clientHeight, cam.current); cam.current.x -= dx / s; cam.current.v += dy / s; refresh() }
-  const reset = () => { cam.current = { x: 0, v: 0, z: 1 }; refresh() }
+  const pan = (dx, dy, now) => {
+    const { s } = view(fx.current.clientWidth, fx.current.clientHeight, goal.current), g = goal.current
+    aim({ x: g.x - dx / s, v: g.v + dy / s, z: g.z })
+    if (now && Math.abs(cam.current.z / g.z - 1) < 1e-3) cam.current = { ...goal.current }           // a drag follows the hand exactly
+  }
+  const reset = () => aim({ x: 0, v: 0, z: 1 })
+  const add = t => {                                                    // keep the base and the ten newest tiles, coarse ones underneath
+    const d = data.current, all = [...d.tiles.slice(1), { ...t, born: performance.now() }].sort((a, b) => b.born - a.born)
+    all.splice(10).forEach(o => o.cv.close?.())
+    d.tiles = [d.tiles[0], ...all.sort((a, b) => (b.x1 - b.x0) / b.W - (a.x1 - a.x0) / a.W)]
+    dirty.current = true
+  }
 
   useEffect(() => {
     let raf, last = null, acc = 0, stat = 0, dead = false
-    const ro = new ResizeObserver(refresh), top = fx.current
+    const ro = new ResizeObserver(() => aim({ ...goal.current })), top = fx.current
     const wheel = e => { e.preventDefault(); const b = top.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.002)), e.clientX - b.left, e.clientY - b.top) }
     const frame = t => {
       raf = requestAnimationFrame(frame)
+      const dt = last === null ? 16 : t - last
+      if (dirty.current) {
+        const moving = glide(dt), c = cam.current, V = view(fx.current.clientWidth, fx.current.clientHeight, c), fading = paintMap(map.current, data.current.tiles, c, performance.now())
+        const [x0, v1] = V.at(0, 0), [x1, v0] = V.at(fx.current.clientWidth, fx.current.clientHeight)
+        setBox({ x0, x1, v0, v1, z: c.z })
+        dirty.current = moving || fading
+      }
       acc += last === null ? 0 : Math.min(0.05, (t - last) / 1000) * N / SECONDS
       last = t
       if (hover.current) { label(hover.current); hover.current = null }
@@ -82,9 +92,10 @@ export default function Demo() {
       if (dead) return
       d.orbit = d.preset.orbits.find(o => o.id === 'P1-C').samples
       data.current = d; ro.observe(map.current); raf = requestAnimationFrame(frame)
+      makeSolver(d.preset, table, add).then(s => { if (dead) return s?.end(); d.solver = s; aim({ ...goal.current }) })
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) start(-1.12, 0.62)
     }).catch(e => setErr(e.message))
-    return () => { dead = true; cancelAnimationFrame(raf); clearTimeout(wait.current); ro.disconnect(); top.removeEventListener('wheel', wheel) }
+    return () => { dead = true; cancelAnimationFrame(raf); data.current?.solver?.end(); ro.disconnect(); top.removeEventListener('wheel', wheel) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const at = e => { const b = fx.current.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] }
@@ -98,7 +109,7 @@ export default function Demo() {
       dragged.current = true; tip.current.hidden = true
       const other = [...T].find(([id]) => id !== e.pointerId)?.[1], gap = q => Math.hypot(q[0] - other[0], q[1] - other[1])
       if (other) zoom(gap(p) / Math.max(1, gap(was)), (p[0] + other[0]) / 2, (p[1] + other[1]) / 2)
-      pan((p[0] - was[0]) / T.size, (p[1] - was[1]) / T.size)
+      pan((p[0] - was[0]) / T.size, (p[1] - was[1]) / T.size, true)
       T.set(e.pointerId, p)
       return
     }
