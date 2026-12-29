@@ -1,5 +1,6 @@
 // Settling-time map of any window, computed on the GPU with the step shader of the ensemble view (float32).
-// It runs in a worker and hands the GPU about 6 ms of work at a time, so the page never waits for it.
+// It runs in a worker and hands the GPU about 6 ms of work at a time, with three pieces queued, so the page never waits
+// for it and the GPU never waits for us.
 import { QUAD_VS, STEP_FS } from '../lab/gl/shaders.js'
 import { Engine } from '../lab/gl/engine.js'
 import { context, N, REPEAT, LOCK, HOLD } from '../sim.js'
@@ -41,8 +42,8 @@ function init(preset) {
   return true
 }
 
-const done = async () => {
-  const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush()
+const mark = () => { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return s }
+const done = async (s = mark()) => {
   while (gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise(r => setTimeout(r, 1))
   gl.deleteSync(s)
 }
@@ -52,8 +53,10 @@ async function solve({ id, win, W, H }) {
   for (let j = 0, q = 0; j < H; j++) for (let i = 0; i < W; i++, q += 4) { seed[q] = x0 + (i + 0.5) * (x1 - x0) / W; seed[q + 1] = v1 - (j + 0.5) * (v1 - v0) / H }
   let from = texture(0, W, H, seed), to = texture(0, W, H, null)
   const free = () => { gl.deleteTexture(from); gl.deleteTexture(to) }
+  const queue = []
+  let t = performance.now()
   for (let k = 0; k < STEPS;) {
-    const n = Math.max(1, Math.min(120, Math.round(6 * perMs / cells))), t = performance.now()
+    const n = Math.max(1, Math.min(200, Math.round(6 * perMs / cells)))
     gl.viewport(0, 0, W, H); gl.activeTexture(gl.TEXTURE0)
     let i = 0
     for (; i < n && k < STEPS; i++, k += REPEAT) {
@@ -62,10 +65,15 @@ async function solve({ id, win, W, H }) {
       gl.bindTexture(gl.TEXTURE_2D, from); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       [from, to] = [to, from]
     }
-    await done()
-    if (id !== job) return free()
-    perMs += 0.3 * (i * cells / Math.max(0.5, performance.now() - t) - perMs)
+    queue.push([mark(), i])
+    if (queue.length < 3) continue
+    const [s, m] = queue.shift()
+    await done(s)
+    if (id !== job) { queue.forEach(q => gl.deleteSync(q[0])); return free() }
+    const now = performance.now()
+    perMs += 0.3 * (Math.min(4 * perMs, m * cells / Math.max(0.5, now - t)) - perMs); t = now
   }
+  queue.forEach(q => gl.deleteSync(q[0]))
   const bytes = 16 * W * H, pbo = gl.createBuffer()
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ)
   gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, 0)
