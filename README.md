@@ -5,7 +5,7 @@ A simulated steel strip hangs between two magnets on a shaking table. Its motion
 In technical terms: chaos control in the forced double-well Duffing oscillator with SAC, periodic LQR and a hybrid of the two.
 
 Technical note: [paper/chronos_note.pdf](paper/chronos_note.pdf) (short version: https://devansh-gr.github.io/duffing-chaos-control/)  
-Live simulation with every control: https://devansh-gr.github.io/duffing-chaos-control/lab/
+Live demo: https://devansh-gr.github.io/duffing-chaos-control/lab/
 
     x'' + δx' + αx + βx³ = γ cos(ωt) + u(t),   |u| ≤ u_max,   δ = 0.3, α = −1, β = 1, γ = 0.5, ω = 1.2
 
@@ -17,7 +17,7 @@ Capping the control at 6% of the driving force, a small neural network trained w
 
     ./dev.sh
 
-You need Node and [uv](https://docs.astral.sh/uv/). This starts the engine on `127.0.0.1:8765` and the frontend on `localhost:5173`, with the lab at `localhost:5173/lab/`. The frontend needs no server: it reads everything (orbits, gains, policy weights, benchmark) from `public/preset_default.json`, which `server.py --export` writes. `npm run build` gives a static site that runs anywhere, and every push to main deploys it to GitHub Pages.
+You need Node and [uv](https://docs.astral.sh/uv/). This starts the engine on `127.0.0.1:8765` and the frontend on `localhost:5173`, with the demo at `localhost:5173/lab/`. The frontend needs no server: it reads everything (orbits, gains, policy weights, benchmark) from `public/preset_default.json`, which `server.py --export` writes. `npm run build` gives a static site that runs anywhere, and every push to main deploys it to GitHub Pages.
 
 ## Rebuild the science
 
@@ -94,7 +94,9 @@ The push is too small. Worked out on the linear model, a push of 0.03 can bring 
 
 `/` is the technical note in short form: abstract, Figure 8, Table IV, and what the results do and do not prove. Its numbers come from `frontend/src/results.json`, which `paper/make_figs.py` writes.
 
-`/lab/` is the workbench. It has the flow, a once-per-beat strobe, maps of which starts get on target, side-by-side comparison, delayed feedback, all seven orbits and every parameter. It uses the Python engine for non-default parameters and falls back to the static preset without it. In the flow and strobe views it counts a strip as on target after 1 beat instead of 5.
+`/lab/` is the demo: one ball under the hybrid controller, the push it would give at every position and speed, and two inputs (control on or off, and how much disturbance). It never sets the noise to exactly zero (the slider starts at 0.001), so the ball drifts off when you switch control off.
+
+`/ensemble/` is the workbench with 65,536 states on the GPU. It has the flow, a once-per-period strobe, maps of which starts get on target, side-by-side comparison, delayed feedback, all seven orbits and every parameter. It uses the Python engine for non-default parameters and falls back to the static preset without it. In the flow and strobe views it counts a state as on target after 1 period instead of 5.
 
 - The browser solver is checked against Python. Over 65,536 attractor states, all 12 combinations of controller (LQR, SAC clean, SAC robust, HYBRID) and noise (0, 0.01, 0.02) land inside the Python benchmark's 95% intervals. Numbers are in `launch/gpu_parity.json`.
 

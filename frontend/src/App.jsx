@@ -29,7 +29,7 @@ export default function App() {
         <nav aria-label="Paper, code and simulation">
           <a href={`${BASE}chronos_note.pdf`}>Read the Technical Note (PDF)</a>
           <a href={REPO}>Source Code on GitHub</a>
-          <a href={`${BASE}lab/`}>Open the 65,536-State GPU Lab (/lab/)</a>
+          <a href={`${BASE}lab/`}>Open the Live Demo</a>
         </nav>
       </header>
 
