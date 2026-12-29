@@ -1,11 +1,24 @@
 // One run per click: the same start with the hybrid controller and without it, both from forcing phase 0 and without noise.
-import { Lane, context, N, LOCK } from '../sim.js'
+import { Lane, context, N, HOLD } from '../sim.js'
 
 export { N }
-export const NX = 640, NV = 480, XM = 2.4, VM = 1.8     // grid of backend/start_map.py
+export const XM = 2.4, VM = 1.8                         // half ranges of backend/start_map.py
 export const KEEP = 14 * N                              // steps of path kept
-export const cell = (x, v) => [Math.min(NX - 1, Math.max(0, Math.floor((x + XM) / (2 * XM) * NX))), Math.min(NV - 1, Math.max(0, Math.floor((VM - v) / (2 * VM) * NV)))]
-export const centre = (i, j) => [-XM + (i + 0.5) * 2 * XM / NX, VM - (j + 0.5) * 2 * VM / NV]
+// a tile is a rectangle of the map: its bounds, its size in cells, and the settling time of every cell in tenths of a period
+export const inside = (t, x, v) => x >= t.x0 && x < t.x1 && v > t.v0 && v <= t.v1
+export function look(t, x, v) {                         // the cell under a point, and the exact state it was computed for
+  const i = Math.min(t.W - 1, Math.floor((x - t.x0) / (t.x1 - t.x0) * t.W)), j = Math.min(t.H - 1, Math.floor((t.v1 - v) / (t.v1 - t.v0) * t.H))
+  const q = [t.x0 + (i + 0.5) * (t.x1 - t.x0) / t.W, t.v1 - (j + 0.5) * (t.v1 - t.v0) / t.H]
+  return { s: t.s[j * t.W + i], q: t.single ? q.map(Math.fround) : q }
+}
+
+// settling time of one state in periods, or null, in double precision like the run that a click plays (about 3 ms)
+export function settling(preset, x, v) {
+  const l = new Lane(context(preset), 'hybrid', [x], [v])
+  let last = 0
+  for (let k = 1; k <= 25 * N; k++) { l.step(); if (l.streak[0] === 0) last = k }
+  return 25 * N - last >= HOLD ? last / N : null
+}
 
 export function makeRun(preset, x, v) {
   const ctx = context(preset), arm = c => ({ lane: new Lane(ctx, c, [x], [v]), path: [[x, v]] })

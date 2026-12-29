@@ -421,7 +421,7 @@ Fig.~\ref{fig:curves} extends the horizon to $40\,T$ and shows the fraction of s
 \addplot[clqr,thick] table[x=T,y=Lqr]{gen/curve_#1.dat};
 \draw[black!60,densely dotted,thick] (axis cs:25,0) -- (axis cs:25,100);}
 \begin{tikzpicture}
-\begin{groupplot}[group style={group size=3 by 1,horizontal sep=0.55cm,yticklabels at=edge left},width=6.65cm,height=4.9cm,
+\begin{groupplot}[group style={group size=3 by 1,horizontal sep=0.55cm,yticklabels at=edge left},width=6.65cm,height=4.3cm,
   xmin=0,xmax=40,ymin=0,ymax=100,xtick={0,10,20,30,40},grid=major,grid style={black!10},xlabel={Time (forcing periods)}]
 \nextgroupplot[title={(a) $\sigma=0$},ylabel={States captured (\%)}]
 \curves{Zero}
@@ -439,12 +439,14 @@ Fig.~\ref{fig:curves} extends the horizon to $40\,T$ and shows the fraction of s
 \end{figure*}
 
 \subsection{Dependence on the Initial State}
-Fig.~\ref{fig:basin} maps the settling time over a uniform grid of $170\times115$ initial states without noise. Most of these states do not lie on the attractor and therefore differ from those used to train the clean policy. LQR captured \gridLqr\pc{} of the grid, SAC \gridSac\pc{} and the hybrid \gridHyb\pc{}, which is close to the corresponding values in Table~\ref{tab:main}. States that settled within about five periods formed smooth bands of similar shape for all three controllers. Elsewhere, captured and uncaptured states were finely intermixed at the resolution of the grid. This structure is consistent with the sensitive dependence of the chaotic flow on its initial state.
+The percentages in Table~\ref{tab:main} are averages and do not show which initial states were captured. The settling time was therefore also displayed as a heat map. At a fixed forcing phase and without noise, the outcome under a given controller depends only on the initial displacement and velocity, so a map of settling time over these two axes shows it without averaging. The map locates the regions of fast, slow and failed capture, allows the controllers to be compared at the same initial states, and shows how strongly the outcome depends on small changes of the initial state.
+
+Fig.~\ref{fig:basin} maps the settling time over a uniform grid of $170\times115$ initial states without noise. Most of these states do not lie on the attractor and therefore differ from those used to train the clean policy. LQR captured \gridLqr\pc{} of the grid, SAC \gridSac\pc{} and the hybrid \gridHyb\pc{}, which is close to the corresponding values in Table~\ref{tab:main}. States that settled within about five periods formed smooth bands of similar shape for all three controllers. Elsewhere, captured and uncaptured states were finely intermixed at the resolution of the grid, which is consistent with sensitive dependence on the initial state.
 
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}
-\begin{groupplot}[group style={group size=3 by 1,horizontal sep=0.45cm,yticklabels at=edge left},width=6.3cm,height=5.2cm,xmin=-1.7,xmax=1.7,ymin=-1.1,ymax=1.2,axis on top,xlabel={$x$ at $\phi=0$},xtick={-1,0,1},ytick={-1,0,1}]
+\begin{groupplot}[group style={group size=3 by 1,horizontal sep=0.45cm,yticklabels at=edge left},width=6.3cm,height=4.7cm,xmin=-1.7,xmax=1.7,ymin=-1.1,ymax=1.2,axis on top,xlabel={$x$ at $\phi=0$},xtick={-1,0,1},ytick={-1,0,1}]
 \nextgroupplot[title={(a) LQR, $R=10$: \gridLqr\pc{} captured},ylabel={$v$ at $\phi=0$}]
 \addplot graphics[xmin=-1.7,xmax=1.7,ymin=-1.1,ymax=1.2]{gen/basin_Lqr.png};
 \addplot[only marks,mark=*,mark size=1.7pt,mark options={fill=white,draw=black}] coordinates {(\orbXraw,\orbVraw)};
@@ -468,7 +470,7 @@ The saving decreased as noise increased. At $\sigma=0.02$ the hybrid used \effHy
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}
-\begin{axis}[ybar=0.6pt,width=8.5cm,height=4.6cm,bar width=6.2pt,ymin=0,ymax=0.13,enlarge x limits=0.25,xtick={0,1,2},
+\begin{axis}[ybar=0.6pt,width=8.5cm,height=3.8cm,bar width=6.2pt,ymin=0,ymax=0.13,enlarge x limits=0.25,xtick={0,1,2},
  xticklabels={$\sigma=0$,$\sigma=0.01$,$\sigma=0.02$},ylabel={Effort $\int u^2\,dt$},scaled y ticks=false,yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=2},
  ymajorgrids,grid style={black!10},
  legend style={draw=none,at={(0.5,-0.2)},anchor=north,/tikz/every even column/.append style={column sep=0.2cm}},legend columns=3,area legend]

@@ -3,15 +3,19 @@
 html { background: #08060D; color: #F3F0F7; font-family: 'Latin Modern Roman', 'STIX Two Text', Charter, Georgia, 'Times New Roman', serif; -webkit-text-size-adjust: 100%; }
 body { font-size: 17px; line-height: 1.42; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 372px; height: 100dvh; min-height: 600px; }
+figure { display: grid; grid-template: minmax(0, 1fr) 30px / 30px minmax(0, 1fr); min-width: 0; }
 .stage { position: relative; overflow: hidden; }
 canvas { display: block; width: 100%; }
 .stage canvas { position: absolute; inset: 0; height: 100%; }
 .map { transition: opacity 0.7s; } .map.dim { opacity: 0.5; }
-.fx { cursor: none; touch-action: manipulation; outline-offset: -4px; }
+.fx { cursor: crosshair; touch-action: pan-y; outline-offset: -4px; } .fx.zoomed { touch-action: none; }
 :focus-visible { outline: 3px solid #8CF4FF; }
 .tip { position: absolute; top: 0; left: 0; padding: 3px 10px; font-size: 16px; background: #08060D; color: #fff; pointer-events: none; white-space: nowrap; }
-.axis { position: absolute; font-size: 15px; padding: 2px 8px; background: rgba(8, 6, 13, 0.72); pointer-events: none; }
-.axis.x { bottom: 12px; left: 48px; } .axis.y { bottom: 48px; left: 12px; writing-mode: vertical-rl; transform: rotate(180deg); padding: 8px 2px; }
+.axis { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #A9A5B5; font-variant-numeric: tabular-nums lining-nums; user-select: none; }
+.axis.x { grid-column: 2; padding: 0 6px; } .axis.y { writing-mode: vertical-rl; transform: rotate(180deg); padding: 6px 0; }
+.zoom { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 6px; }
+.zoom button { min-width: 44px; height: 44px; padding: 0 12px; font-family: inherit; font-size: 22px; line-height: 1; color: #fff; background: rgba(8, 6, 13, 0.82); border: 0; border-radius: 6px; cursor: pointer; }
+.zoom button:first-child:nth-last-child(3) { font-size: 16px; } .zoom button:hover { background: #2A2436; }
 aside { display: flex; flex-direction: column; gap: 18px; padding: 28px 28px 22px; overflow-y: auto; }
 h1 { font-size: 29px; line-height: 1.16; font-weight: 700; text-wrap: balance; }
 h2 { font-size: 16px; font-weight: 700; color: #C9C6D2; margin-bottom: 4px; } h2.on { color: #8CF4FF; }
@@ -31,7 +35,7 @@ a { color: #F3F0F7; text-underline-offset: 3px; }
   aside { display: contents; }
   aside > * { margin: 0 18px; }
   h1 { order: -3; font-size: 25px; margin-top: 18px; } aside > h1 + p { order: -2; margin-block: 8px 14px; }
-  .stage { order: -1; height: 92vw; }
+  figure { order: -1; height: 96vw; grid-template: minmax(0, 1fr) 24px / 24px minmax(0, 1fr); }
   .scale { margin-top: 12px; } .count { margin-block: 12px 10px; } .count b { font-size: 46px; }
   section { margin-bottom: 12px; } section canvas { height: 80px; } .small { margin-block: 6px 24px; }
 }
