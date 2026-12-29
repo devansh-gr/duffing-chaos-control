@@ -421,7 +421,7 @@ Fig.~\ref{fig:curves} extends the horizon to $40\,T$ and shows the fraction of s
 \addplot[clqr,thick] table[x=T,y=Lqr]{gen/curve_#1.dat};
 \draw[black!60,densely dotted,thick] (axis cs:25,0) -- (axis cs:25,100);}
 \begin{tikzpicture}
-\begin{groupplot}[group style={group size=3 by 1,horizontal sep=0.55cm,yticklabels at=edge left},width=6.65cm,height=4.3cm,
+\begin{groupplot}[group style={group size=3 by 1,horizontal sep=0.55cm,yticklabels at=edge left},width=6.65cm,height=4.9cm,
   xmin=0,xmax=40,ymin=0,ymax=100,xtick={0,10,20,30,40},grid=major,grid style={black!10},xlabel={Time (forcing periods)}]
 \nextgroupplot[title={(a) $\sigma=0$},ylabel={States captured (\%)}]
 \curves{Zero}
@@ -439,14 +439,36 @@ Fig.~\ref{fig:curves} extends the horizon to $40\,T$ and shows the fraction of s
 \end{figure*}
 
 \subsection{Dependence on the Initial State}
-The percentages in Table~\ref{tab:main} are averages and do not show which initial states were captured. The settling time was therefore also displayed as a heat map. At a fixed forcing phase and without noise, the outcome under a given controller depends only on the initial displacement and velocity, so a map of settling time over these two axes shows it without averaging. The map locates the regions of fast, slow and failed capture, allows the controllers to be compared at the same initial states, and shows how strongly the outcome depends on small changes of the initial state.
+The percentages in Table~\ref{tab:main} are averages and do not show which initial states were captured. The settling time was therefore also displayed as a heat map. At a fixed forcing phase and without noise, the outcome under a given controller depends only on the initial displacement and velocity, so a map of settling time over these two axes shows it without averaging. The map locates the regions of fast and slow capture, allows the controllers to be compared at the same initial states, and shows how strongly the outcome depends on small changes of the initial state.
 
 Fig.~\ref{fig:basin} maps the settling time over a uniform grid of $170\times115$ initial states without noise. Most of these states do not lie on the attractor and therefore differ from those used to train the clean policy. LQR captured \gridLqr\pc{} of the grid, SAC \gridSac\pc{} and the hybrid \gridHyb\pc{}, which is close to the corresponding values in Table~\ref{tab:main}. States that settled within about five periods formed smooth bands of similar shape for all three controllers. Elsewhere, captured and uncaptured states were finely intermixed at the resolution of the grid, which is consistent with sensitive dependence on the initial state.
+
+The grey states in Fig.~\ref{fig:basin} are not states from which the orbit cannot be reached. All grid states were also run for longer without noise (Table~\ref{tab:late}). The hybrid captured every state within $80\,T$ and SAC within $100\,T$. LQR left \lateLqrLeft{} states uncaptured at $100\,T$, and these were captured within $300\,T$. No state captured at $25\,T$ was outside the capture criterion at $100\,T$. The grey states therefore result from the finite horizon.
+
+Two mechanisms can delay capture. First, a force of 0.03 is small compared with the forcing, so the controller depends on the chaotic motion to bring the state near the orbit, and the time this takes differs between neighbouring initial states. Second, entry into the hand-off region does not guarantee that the state is held, because the region is wider than the bound \eqref{eq:strip}. Of the \missHyb{} grid states that the hybrid had not captured at $25\,T$, \missNever{} had not entered the hand-off region, \missOnce{} had entered it once and \missMore{} more than once. The last group had left the region at least once and had to approach the orbit again.
+
+\begin{table}[t]
+\caption{Grid States Not Yet Captured, $\umax=0.03$, $\sigma=0$}
+\label{tab:late}
+\centering
+\begin{threeparttable}
+\begin{tabular}{lccccc}
+\toprule
+Controller & $25\,T$ & $40\,T$ & $60\,T$ & $80\,T$ & $100\,T$\\
+\midrule
+\tabinput{gen/table_late.tex}
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]\footnotesize
+\item Number of states, out of 19\,550, that did not satisfy the $5\,T$ criterion at the given time.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
 
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}
-\begin{groupplot}[group style={group size=3 by 1,horizontal sep=0.45cm,yticklabels at=edge left},width=6.3cm,height=4.7cm,xmin=-1.7,xmax=1.7,ymin=-1.1,ymax=1.2,axis on top,xlabel={$x$ at $\phi=0$},xtick={-1,0,1},ytick={-1,0,1}]
+\begin{groupplot}[group style={group size=3 by 1,horizontal sep=0.45cm,yticklabels at=edge left},width=6.3cm,height=5.2cm,xmin=-1.7,xmax=1.7,ymin=-1.1,ymax=1.2,axis on top,xlabel={$x$ at $\phi=0$},xtick={-1,0,1},ytick={-1,0,1}]
 \nextgroupplot[title={(a) LQR, $R=10$: \gridLqr\pc{} captured},ylabel={$v$ at $\phi=0$}]
 \addplot graphics[xmin=-1.7,xmax=1.7,ymin=-1.1,ymax=1.2]{gen/basin_Lqr.png};
 \addplot[only marks,mark=*,mark size=1.7pt,mark options={fill=white,draw=black}] coordinates {(\orbXraw,\orbVraw)};
@@ -458,7 +480,7 @@ Fig.~\ref{fig:basin} maps the settling time over a uniform grid of $170\times115
 \addplot[only marks,mark=*,mark size=1.7pt,mark options={fill=white,draw=black}] coordinates {(\orbXraw,\orbVraw)};
 \end{groupplot}
 \end{tikzpicture}
-\caption{Settling time against initial state at $\umax=0.03$ without noise, on a grid of $170\times115$ states at $\phi=0$. States not captured within $25\,T$ are grey. The white marker is the target orbit at $\phi=0$.}
+\caption{Settling time against initial state at $\umax=0.03$ without noise, on a grid of $170\times115$ states at $\phi=0$. States not captured within $25\,T$ are grey; all of them were captured in longer runs (Table~\ref{tab:late}). The white marker is the target orbit at $\phi=0$.}
 \label{fig:basin}
 \end{figure*}
 
@@ -470,7 +492,7 @@ The saving decreased as noise increased. At $\sigma=0.02$ the hybrid used \effHy
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}
-\begin{axis}[ybar=0.6pt,width=8.5cm,height=3.8cm,bar width=6.2pt,ymin=0,ymax=0.13,enlarge x limits=0.25,xtick={0,1,2},
+\begin{axis}[ybar=0.6pt,width=8.5cm,height=4.6cm,bar width=6.2pt,ymin=0,ymax=0.13,enlarge x limits=0.25,xtick={0,1,2},
  xticklabels={$\sigma=0$,$\sigma=0.01$,$\sigma=0.02$},ylabel={Effort $\int u^2\,dt$},scaled y ticks=false,yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=2},
  ymajorgrids,grid style={black!10},
  legend style={draw=none,at={(0.5,-0.2)},anchor=north,/tikz/every even column/.append style={column sep=0.2cm}},legend columns=3,area legend]
@@ -487,7 +509,7 @@ The saving decreased as noise increased. At $\sigma=0.02$ the hybrid used \effHy
 \end{figure}
 
 \subsection{Larger Force Limit}
-At $\umax=0.15$ the difference in capture between LQR, SAC and the hybrid almost disappeared (Table~\ref{tab:large}). LQR and the hybrid captured every state at every noise level, and SAC captured at least \capSacBigMin\pc{}. On this plant, the capture advantage of the hybrid was therefore confined to the tighter force limit. The bound \eqref{eq:strip} is proportional to $\umax$ and increases to \stripReachBig{} at this limit, whereas the hand-off region selected for it extends only to \stripHalfBig{} at $\phi=0$. States handed to LQR at that phase were therefore recoverable in the linear model. Delayed feedback captured \capPyrBig\pc{} of the states on P1-C without noise and a further \partner{} of the 1000 on the mirror orbit P1-B, which is consistent with a law that carries no information about the intended target.
+At $\umax=0.15$ the difference in capture between LQR, SAC and the hybrid almost disappeared (Table~\ref{tab:large}). LQR and the hybrid captured all 1000 test states at every noise level, and SAC captured at least \capSacBigMin\pc{}. Without noise, all three also captured all 19\,550 grid states of Fig.~\ref{fig:basin} within $25\,T$ at this limit, so the grey areas of that figure are specific to $\umax=0.03$. A value of 100\pc{} describes the states tested and is not a proof of capture from every initial state; for 1000 of 1000 states the lower limit of the 95\pc{} interval is 99.6\pc{}. On this plant, the capture advantage of the hybrid was therefore confined to the tighter force limit. The bound \eqref{eq:strip} is proportional to $\umax$ and increases to \stripReachBig{} at this limit, whereas the hand-off region selected for it extends only to \stripHalfBig{} at $\phi=0$. States handed to LQR at that phase were therefore recoverable in the linear model. Delayed feedback captured \capPyrBig\pc{} of the states on P1-C without noise and a further \partner{} of the 1000 on the mirror orbit P1-B, which is consistent with a law that carries no information about the intended target.
 
 \begin{table}[t]
 \caption{Results at a Force Limit of 0.15}
@@ -523,7 +545,7 @@ At $\sigma=0$ and 0.01 the LQR weight selected for the hybrid ($R=0.1$) differed
 \item \emph{Plant.} One oscillator with one degree of freedom was studied at one parameter setting, with one target orbit. No claim is made about higher-dimensional systems or physical hardware.
 \item \emph{Information.} All controllers except delayed feedback received the exact state, the exact phase and the exact orbit. The LQR gains and the orbit were computed from the same model that was simulated. Model error, measurement noise and actuator delay were not tested. The only disturbance was additive white process noise on the velocity.
 \item \emph{Training variability.} Each SAC policy came from a single training run, and capture varied between its checkpoints. The reported intervals do not describe variation between training runs, which may be substantial.
-\item \emph{Horizon.} LQR continued to capture states after $25\,T$. The reported margins are measures of capture within a fixed time and not of ultimate stabilisability.
+\item \emph{Horizon.} LQR, SAC and the hybrid continued to capture states after $25\,T$. Without noise each of them eventually captured every tested state (Table~\ref{tab:late}), but this is an observation on a finite sample. The reported margins are measures of capture within a fixed time and not of ultimate stabilisability.
 \item \emph{Guarantees.} The hand-off region was tuned empirically, and the bound \eqref{eq:strip} holds only for the linearised model. No stability proof is given for the switched, saturated system.
 \item \emph{Update rate.} LQR was updated 256 times per period and SAC 32 times. The effect of this difference was measured on 1000 attractor states with a separate JavaScript implementation and a different noise stream. When the LQR law and the hand-off test of the hybrid were also restricted to 32 updates per period, capture changed from 87.0 to 86.9\pc{} at $\sigma=0$, from 78.2 to 79.2\pc{} at $\sigma=0.01$ and from 35.2 to 29.7\pc{} at $\sigma=0.02$. SAC captured 3.1\pc{} at $\sigma=0.01$ with 32 updates per period and 6.0\pc{} with 256. The difference in update rate therefore does not explain the main result at $\sigma=0.01$, although it appears to contribute to the capture of the hybrid at $\sigma=0.02$.
 \end{enumerate}
@@ -533,7 +555,7 @@ A hybrid of a learned targeting policy and periodic LQR was compared with its tw
 
 \section*{Reproducibility}
 \sloppy
-The source code, trained weights and result files are available at \url{https://github.com/devansh-gr/duffing-chaos-control}, and an interactive simulation at \url{https://devansh-gr.github.io/duffing-chaos-control/lab/}. In the \texttt{backend} directory, \path{verify_physics.py} regenerates the data of Table~\ref{tab:orbits} and Fig.~\ref{fig:bif}, \path{train_sac.py} trains the policies, and \path{benchmark.py} regenerates the data of Tables~\ref{tab:tune}, \ref{tab:main} and \ref{tab:large}. Run afterwards with the option \texttt{-{}-curves}, it adds the data of Fig.~\ref{fig:curves}. The script \path{paper_analysis.py} performs the paired, targeting, holding, noise and grid analyses, and \path{settled_offset.py} prints the settled offsets of Section~\ref{sec:mechanism}. The script \path{launch/update_rate.mjs} prints the update-rate comparison of Section~\ref{sec:discussion}. The figure data and the remaining measured values were written from the exported files by \path{paper/make_figs.py}.
+The source code, trained weights and result files are available at \url{https://github.com/devansh-gr/duffing-chaos-control}, and an interactive simulation at \url{https://devansh-gr.github.io/duffing-chaos-control/lab/}. In the \texttt{backend} directory, \path{verify_physics.py} regenerates the data of Table~\ref{tab:orbits} and Fig.~\ref{fig:bif}, \path{train_sac.py} trains the policies, and \path{benchmark.py} regenerates the data of Tables~\ref{tab:tune}, \ref{tab:main} and \ref{tab:large}. Run afterwards with the option \texttt{-{}-curves}, it adds the data of Fig.~\ref{fig:curves}. The script \path{paper_analysis.py} performs the paired, targeting, holding, noise and grid analyses, \path{uncaptured.py} performs the longer runs of Table~\ref{tab:late}, and \path{settled_offset.py} prints the settled offsets of Section~\ref{sec:mechanism}. The script \path{launch/update_rate.mjs} prints the update-rate comparison of Section~\ref{sec:discussion}. The figure data and the remaining measured values were written from the exported files by \path{paper/make_figs.py}.
 
 \fussy
 \begin{thebibliography}{10}

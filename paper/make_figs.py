@@ -114,6 +114,20 @@ for R, name in (("0.1", "multS"), ("10.0", "multB")):
     M[name] = sci(extra["lqr_multipliers"][R][0]) if R == "0.1" else f"{extra['lqr_multipliers'][R][0]:.3f}"
 for c, cn in (("LQR10", "Lqr"), ("SAC_CLEAN", "Sac"), ("HYBRID", "Hyb")):
     M[f"grid{cn}"] = pct(extra["basin"][c]["rate"])
+# longer runs of the grid states that are grey in the settling-time maps
+late = {(q["controller"], q["u_max"]): q for q in json.loads((ART / "uncaptured.json").read_text())}
+for c, cn in (("lqr", "Lqr"), ("sac", "Sac"), ("hybrid", "Hyb")):
+    q = late[c, 0.03]["grid"]
+    assert q["captured_25_lost_100"] == 0 and late[c, 0.15]["grid"]["missed_25"] == 0  # stated in the text
+    assert round(1000 * q["captured"]["25"] / q["states"]) == round(1000 * extra["basin"][{"lqr": "LQR10", "sac": "SAC_CLEAN", "hybrid": "HYBRID"}[c]]["rate"])
+write("table_late.tex", " \\\\\n".join(" & ".join([nm, *(str(late[c, 0.03]["grid"]["states"] - late[c, 0.03]["grid"]["captured"][h]) for h in ("25", "40", "60", "80", "100"))])
+                                      for c, nm in (("lqr", "LQR, $R=10$"), ("sac", "SAC (clean)"), ("hybrid", "Hybrid"))) + " \\\\")
+q = late["hybrid", 0.03]["grid"]
+M["missHyb"], M["missNever"], M["missOnce"], M["missMore"] = (str(q[k]) for k in ("missed_25", "missed_25_never_entered", "missed_25_entered_once", "missed_25_entered_more"))
+q = late["lqr", 0.03]["left_at_100"]
+M["lateLqrLeft"] = str(q["grid"])
+assert q["grid_captured_300"] == q["grid"] and q["test_captured_300"] == q["test"]  # stated in the text
+assert extra["basin"]["nx"] * extra["basin"]["nv"] == late["lqr", 0.03]["grid"]["states"] == 19550
 assert [extra["example"]["runs"][c]["captured"] for c in ("LQR10", "SAC_CLEAN", "HYBRID")] == [False, False, True]
 M["exCount"] = str(extra["example"]["count"])
 M["exX"], M["exV"] = (f"{v:.3f}" for v in extra["example"]["x0"])

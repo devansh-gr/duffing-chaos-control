@@ -1,6 +1,6 @@
 import { N, XM, VM } from './world.js'
 
-export const ON = '#8CF4FF', OFF = '#C9C6D2'
+export const ON = '#8CF4FF', OFF = '#8F8A9C'
 const STOPS = [[0, 0, 4], [27, 12, 65], [74, 12, 107], [120, 28, 109], [165, 44, 96], [207, 68, 70], [237, 105, 37], [251, 155, 6], [252, 255, 164]]   // inferno
 export const colour = t => {                            // t = 1 caught at once, 0 not caught
   const q = Math.max(0, Math.min(0.9999, t)) * (STOPS.length - 1), i = Math.floor(q), f = q - i
@@ -63,15 +63,15 @@ export function paintRun(cv, orbit, r, mix, cam, now) {
   if (age < 1) { c.globalAlpha = 1 - age; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(...P(r.start), 6 + 46 * age, 0, 7); c.stroke(); c.globalAlpha = 1 }
 }
 
-// position against time, newest on the right, one faint rule per forcing period
-export function paintWave(cv, path, k, mix, colour) {
-  const [c, w, h] = size(cv), SPAN = 9 * N, L = path.length - 1, X = i => w - 8 - (L - i - (1 - mix)) * (w - 8) / SPAN, Y = x => h / 2 - x * (h / 2 - 6) / 1.75
+// position against time for several paths of equal length, newest on the right
+export function paintWave(cv, paths, k, mix) {
+  const [c, w, h] = size(cv), SPAN = 9 * N, L = paths[0][0].length - 1, X = i => w - 8 - (L - i - (1 - mix)) * (w - 8) / SPAN, Y = x => h / 2 - x * (h / 2 - 6) / 1.75
   c.clearRect(0, 0, w, h)
-  c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = 1
-  for (let i = L - k % N; X(i) > 0; i -= N) { c.beginPath(); c.moveTo(X(i), 0); c.lineTo(X(i), h); c.stroke() }
-  c.save(); c.beginPath(); c.rect(0, 0, w - 8, h); c.clip()
-  c.strokeStyle = colour; c.lineWidth = 2.2; c.beginPath()
-  for (let i = L; i >= Math.max(0, L - SPAN); i -= 2) c.lineTo(X(i), Y(path[i][0]))
-  c.stroke(); c.restore()
-  const p = path[Math.max(0, L - 1)][0]; dot(c, [w - 8, Y(p + (path[L][0] - p) * mix)], 4, colour)
+  for (const [path, colour] of paths) {
+    c.save(); c.beginPath(); c.rect(0, 0, w - 8, h); c.clip()
+    c.strokeStyle = colour; c.lineWidth = colour === ON ? 2.4 : 1.4; c.beginPath()
+    for (let i = L; i >= Math.max(0, L - SPAN); i -= 2) c.lineTo(X(i), Y(path[i][0]))
+    c.stroke(); c.restore()
+    const p = path[Math.max(0, L - 1)][0]; dot(c, [w - 8, Y(p + (path[L][0] - p) * mix)], 4, colour)
+  }
 }

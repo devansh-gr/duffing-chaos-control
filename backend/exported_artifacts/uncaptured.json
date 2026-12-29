@@ -1,0 +1,232 @@
+[
+ {
+  "controller": "lqr",
+  "u_max": 0.03,
+  "grid": {
+   "states": 19550,
+   "captured": {
+    "25": 11176,
+    "40": 15849,
+    "60": 18339,
+    "80": 19127,
+    "100": 19403
+   },
+   "missed_25": 8374,
+   "missed_25_later_captured_100": 8227,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 2496,
+   "missed_25_entered_once": 3441,
+   "missed_25_entered_more": 2437
+  },
+  "test": {
+   "states": 1000,
+   "captured": {
+    "25": 549,
+    "40": 798,
+    "60": 941,
+    "80": 984,
+    "100": 997
+   },
+   "missed_25": 451,
+   "missed_25_later_captured_100": 448,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 142,
+   "missed_25_entered_once": 200,
+   "missed_25_entered_more": 109
+  },
+  "left_at_100": {
+   "grid": 147,
+   "test": 3,
+   "grid_captured_200": 146,
+   "grid_captured_300": 147,
+   "grid_captured_500": 147,
+   "test_captured_200": 3,
+   "test_captured_300": 3,
+   "test_captured_500": 3
+  },
+  "left_at_500": {
+   "count": 0,
+   "phase0_states": []
+  }
+ },
+ {
+  "controller": "sac",
+  "u_max": 0.03,
+  "grid": {
+   "states": 19550,
+   "captured": {
+    "25": 16592,
+    "40": 19182,
+    "60": 19527,
+    "80": 19547,
+    "100": 19550
+   },
+   "missed_25": 2958,
+   "missed_25_later_captured_100": 2958,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 118,
+   "missed_25_entered_once": 744,
+   "missed_25_entered_more": 2096
+  },
+  "test": {
+   "states": 1000,
+   "captured": {
+    "25": 875,
+    "40": 987,
+    "60": 1000,
+    "80": 1000,
+    "100": 1000
+   },
+   "missed_25": 125,
+   "missed_25_later_captured_100": 125,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 9,
+   "missed_25_entered_once": 32,
+   "missed_25_entered_more": 84
+  }
+ },
+ {
+  "controller": "hybrid",
+  "u_max": 0.03,
+  "grid": {
+   "states": 19550,
+   "captured": {
+    "25": 17208,
+    "40": 19323,
+    "60": 19537,
+    "80": 19550,
+    "100": 19550
+   },
+   "missed_25": 2342,
+   "missed_25_later_captured_100": 2342,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 118,
+   "missed_25_entered_once": 682,
+   "missed_25_entered_more": 1542
+  },
+  "test": {
+   "states": 1000,
+   "captured": {
+    "25": 897,
+    "40": 992,
+    "60": 1000,
+    "80": 1000,
+    "100": 1000
+   },
+   "missed_25": 103,
+   "missed_25_later_captured_100": 103,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 9,
+   "missed_25_entered_once": 29,
+   "missed_25_entered_more": 65
+  }
+ },
+ {
+  "controller": "lqr",
+  "u_max": 0.15,
+  "grid": {
+   "states": 19550,
+   "captured": {
+    "25": 19550,
+    "40": 19550,
+    "60": 19550,
+    "80": 19550,
+    "100": 19550
+   },
+   "missed_25": 0,
+   "missed_25_later_captured_100": 0,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 0,
+   "missed_25_entered_once": 0,
+   "missed_25_entered_more": 0
+  },
+  "test": {
+   "states": 1000,
+   "captured": {
+    "25": 1000,
+    "40": 1000,
+    "60": 1000,
+    "80": 1000,
+    "100": 1000
+   },
+   "missed_25": 0,
+   "missed_25_later_captured_100": 0,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 0,
+   "missed_25_entered_once": 0,
+   "missed_25_entered_more": 0
+  }
+ },
+ {
+  "controller": "sac",
+  "u_max": 0.15,
+  "grid": {
+   "states": 19550,
+   "captured": {
+    "25": 19550,
+    "40": 19550,
+    "60": 19550,
+    "80": 19550,
+    "100": 19550
+   },
+   "missed_25": 0,
+   "missed_25_later_captured_100": 0,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 0,
+   "missed_25_entered_once": 0,
+   "missed_25_entered_more": 0
+  },
+  "test": {
+   "states": 1000,
+   "captured": {
+    "25": 1000,
+    "40": 1000,
+    "60": 1000,
+    "80": 1000,
+    "100": 1000
+   },
+   "missed_25": 0,
+   "missed_25_later_captured_100": 0,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 0,
+   "missed_25_entered_once": 0,
+   "missed_25_entered_more": 0
+  }
+ },
+ {
+  "controller": "hybrid",
+  "u_max": 0.15,
+  "grid": {
+   "states": 19550,
+   "captured": {
+    "25": 19550,
+    "40": 19550,
+    "60": 19550,
+    "80": 19550,
+    "100": 19550
+   },
+   "missed_25": 0,
+   "missed_25_later_captured_100": 0,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 0,
+   "missed_25_entered_once": 0,
+   "missed_25_entered_more": 0
+  },
+  "test": {
+   "states": 1000,
+   "captured": {
+    "25": 1000,
+    "40": 1000,
+    "60": 1000,
+    "80": 1000,
+    "100": 1000
+   },
+   "missed_25": 0,
+   "missed_25_later_captured_100": 0,
+   "captured_25_lost_100": 0,
+   "missed_25_never_entered": 0,
+   "missed_25_entered_once": 0,
+   "missed_25_entered_more": 0
+  }
+ }
+]

@@ -16,7 +16,7 @@ async function load() {
 }
 
 export default function Demo() {
-  const map = useRef(null), fx = useRef(null), wOn = useRef(null), wOff = useRef(null), tip = useRef(null)
+  const map = useRef(null), fx = useRef(null), wave = useRef(null), tip = useRef(null)
   const data = useRef(null), run = useRef(null), cam = useRef({ x: 0, v: 0, z: 1 }), moved = useRef(-1e9), wait = useRef(0), touch = useRef(new Map()), dragged = useRef(false), hover = useRef(null)
   const [read, setRead] = useState(null), [dim, setDim] = useState(false), [err, setErr] = useState(null), [box, setBox] = useState(null)
 
@@ -74,7 +74,7 @@ export default function Demo() {
       const r = run.current
       while (acc >= 1) { r?.step(); acc-- }
       paintRun(fx.current, data.current.orbit, r, acc, cam.current, performance.now())
-      if (r) { paintWave(wOn.current, r.on.path, r.k, acc, ON); paintWave(wOff.current, r.off.path, r.k, acc, OFF) }
+      if (r) paintWave(wave.current, [[r.off.path, OFF], [r.on.path, ON]], r.k, acc)
       if (t - stat > 100) { stat = t; setRead(r && { t: r.k / N, caught: r.caught }); const idle = t - moved.current > 1500; setDim(!!r && idle && cam.current.z < 3); if (idle) tip.current.hidden = true }
     }
     top.addEventListener('wheel', wheel, { passive: false })
@@ -107,7 +107,7 @@ export default function Demo() {
   }
   const label = p => {
     const w = fx.current.clientWidth, s = settling(data.current.preset, ...under(...view(w, fx.current.clientHeight, cam.current).at(...p)))
-    tip.current.textContent = s === null ? 'does not settle' : `${s.toFixed(1)} periods`
+    tip.current.textContent = s === null ? 'over 20 periods' : `${s.toFixed(1)} periods`
     tip.current.style.transform = `translate(${p[0] > w - 130 ? p[0] - 118 : p[0] + 16}px, ${Math.max(6, p[1] - 36)}px)`
     tip.current.hidden = false
   }
@@ -141,15 +141,14 @@ export default function Demo() {
       </figure>
       <aside>
         <h1>Controlling chaos with a small force</h1>
-        <p>Each point is an initial position and velocity of a chaotic oscillator. <strong>Click a point to simulate it. Scroll or pinch to zoom.</strong> The controller applies a small force to move it onto the target orbit, the white curve.</p>
-        <div className="scale">
-          <i style={{ background: ramp }} /><i className="never" />
-          <span>settles at once</span><span>in 20 periods</span><span>does not</span>
-        </div>
-        <p className="count" role="status" data-caught={caught}><b>{read ? (caught ? read.caught : read.t).toFixed(1) : '0.0'}</b><span>{caught ? <>periods to settle.<br />Now on the target orbit.</> : <>periods elapsed.<br />Not settled yet.</>}</span></p>
-        <section><h2 className="on">With control</h2><canvas ref={wOn} role="img" aria-label="Position over time with control" /></section>
-        <section><h2>Same initial state, no control</h2><canvas ref={wOff} role="img" aria-label="Position over time without control" /></section>
-        <p className="small">A period is one cycle of the driving force. The control force is at most 6% of the driving amplitude. A neural network computes it far from the target orbit, and linear feedback (LQR) computes it near the orbit. <a href={BASE}>Read the paper</a></p>
+        <p>Click a point to simulate it. The controller moves it onto the white orbit.</p>
+        <p className="count" role="status" data-caught={caught}><b>{read ? (caught ? read.caught : read.t).toFixed(1) : '0.0'}</b>{caught ? 'periods to settle' : 'periods elapsed'}</p>
+        <section>
+          <canvas ref={wave} role="img" aria-label="Position over time with control and without control, from the same initial state" />
+          <p className="key"><span className="on">with control</span><span>without</span></p>
+        </section>
+        <div className="scale"><i style={{ background: ramp }} /><i className="never" /><span>0</span><span>20 periods to settle</span><span>&gt; 20</span></div>
+        <a href={BASE}>Read the paper</a>
       </aside>
     </main>
   )
